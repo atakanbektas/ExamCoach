@@ -89,7 +89,9 @@ test("Oturumsuz API, görsel ve materyal erişimi; CSRF koruması", async ({
   });
   expect(f.ok()).toBeTruthy();
   const { id } = await f.json();
-  const anon = await playwrightRequest.newContext({storageState:{cookies:[],origins:[]}});
+  const anon = await playwrightRequest.newContext({
+    storageState: { cookies: [], origins: [] },
+  });
   for (const path of ["/api/statistics", "/api/questions", "/api/files/" + id])
     expect((await anon.get("http://127.0.0.1:5174" + path)).status()).toBe(401);
   expect((await r.post("/api/questions", { data: {} })).status()).toBe(403);
@@ -344,4 +346,32 @@ test("Video kısmi izleme ve ilerleme tüm hocaları kapsar", async ({
       watchedAt: v.watchedAt,
     },
   });
+});
+test("Soru bankası sayfalı döner; arama büyük/küçük harf duyarsızdır", async ({
+  request: r,
+}) => {
+  const tag = "Sayfa" + crypto.randomUUID().slice(0, 8);
+  for (let i = 0; i < 3; i++) await create(r, `${tag} soru ${i}`);
+  const res = await (
+    await r.get(
+      `/api/questions?search=${encodeURIComponent(tag.toLowerCase())}&page=1&pageSize=2`,
+    )
+  ).json();
+  expect(res.total).toBe(3);
+  expect(res.items).toHaveLength(2);
+  expect(res.ids).toHaveLength(3);
+  const second = await (
+    await r.get(
+      `/api/questions?search=${encodeURIComponent(tag.toUpperCase())}&page=2&pageSize=2`,
+    )
+  ).json();
+  expect(second.items).toHaveLength(1);
+  expect(
+    new Set([...res.items, ...second.items].map((x: any) => x.id)).size,
+  ).toBe(3);
+  const legacy = await (
+    await r.get(`/api/questions?search=${encodeURIComponent(tag)}`)
+  ).json();
+  expect(Array.isArray(legacy)).toBeTruthy();
+  expect(legacy).toHaveLength(3);
 });

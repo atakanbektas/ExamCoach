@@ -1,6 +1,7 @@
 import {
   AddCircleOutline,
   ArrowForward,
+  Replay,
   SchoolOutlined,
   UploadFileOutlined,
 } from "@mui/icons-material";
@@ -17,6 +18,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, date, n } from "../api";
 import { Load, PageTitle, Stat, useApp, useLoad } from "../components/common";
 import { ReviewCard } from "./Review";
+import { resumeVideo } from "./Videos";
 
 export function SubjectCard({ s }: { s: any }) {
   return (
@@ -57,6 +59,8 @@ export function SubjectCard({ s }: { s: any }) {
 
 export function Dashboard() {
   const { data: s, error, reload } = useLoad("/statistics");
+  const { data: videos } = useLoad<any[]>("/videos");
+  const resume = videos ? resumeVideo(videos) : null;
   const { notify } = useApp();
   const navigate = useNavigate();
   if (!s) return <Load error={error} />;
@@ -99,9 +103,22 @@ export function Dashboard() {
               to="/videolar"
               endIcon={<ArrowForward />}
             >
-              Eğitime devam et
+              Kaldığım videoya devam et
             </Button>
           </Stack>
+          {resume && (
+            <Typography fontSize={13} sx={{ color: "#c1ccd9", mt: 1.5 }}>
+              Sıradaki: {resume.teacher} · {resume.sequence}. {resume.title} ·{" "}
+              <a
+                href={resume.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ color: "#b9ddd8" }}
+              >
+                YouTube’da aç
+              </a>
+            </Typography>
+          )}
         </Box>
         <Box sx={{ minWidth: 210, mt: { xs: 3, sm: 0 } }}>
           <Typography sx={{ color: "#c1ccd9" }} fontSize={13}>
@@ -217,6 +234,14 @@ export function Dashboard() {
             }}
           >
             Karışık test çöz
+          </Button>
+          <Button
+            fullWidth
+            component={Link}
+            to="/tekrar"
+            startIcon={<Replay />}
+          >
+            Yanlışları tekrar et
           </Button>
           <Button
             fullWidth

@@ -351,14 +351,24 @@ api.MapGet(
         int? topicId,
         int? subjectId,
         bool? favorite,
+        int? page,
+        int? pageSize,
         AppDb db
     ) =>
     {
         var q = Study.Full(db).Where(x => !x.Deleted);
         if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern =
+                "%"
+                + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_")
+                + "%";
             q = q.Where(x =>
-                x.Text.Contains(search) || x.Tags.Contains(search) || x.Source.Contains(search)
+                EF.Functions.ILike(x.Text, pattern)
+                || EF.Functions.ILike(x.Tags, pattern)
+                || EF.Functions.ILike(x.Source, pattern)
             );
+        }
         if (status != null)
             q = q.Where(x => x.Status == status);
         else
@@ -372,8 +382,25 @@ api.MapGet(
         }
         if (favorite == true)
             q = q.Where(x => x.Favorite);
-        return (await q.OrderByDescending(x => x.Id).ToListAsync()).Select(x =>
-            Study.PublicQuestion(x, reveal: true)
+        q = q.OrderByDescending(x => x.Id);
+        // Sayfalı istek: { items, total }. page verilmezse eski davranış (tüm liste).
+        if (page.HasValue)
+        {
+            var size = Math.Clamp(pageSize ?? 50, 1, 200);
+            var total = await q.CountAsync();
+            var items = await q.Skip((Math.Max(page.Value, 1) - 1) * size).Take(size).ToListAsync();
+            var allIds = await q.Select(x => x.Id).ToListAsync();
+            return Results.Ok(
+                new
+                {
+                    items = items.Select(x => Study.PublicQuestion(x, reveal: true)),
+                    total,
+                    ids = allIds,
+                }
+            );
+        }
+        return Results.Ok(
+            (await q.ToListAsync()).Select(x => Study.PublicQuestion(x, reveal: true))
         );
     }
 );

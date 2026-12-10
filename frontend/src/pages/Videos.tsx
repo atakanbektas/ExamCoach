@@ -1,6 +1,8 @@
 import {
   CheckCircleOutline,
   EditOutlined,
+  ExpandLess,
+  ExpandMore,
   PlayCircleOutline,
 } from "@mui/icons-material";
 import {
@@ -20,7 +22,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api, date, n } from "../api";
 import { Empty, Load, PageTitle, useApp, useLoad } from "../components/common";
@@ -34,7 +36,12 @@ export function Videos() {
     [teacher, setTeacher] = useState(""),
     [status, setStatus] = useState(""),
     [search, setSearch] = useState(""),
-    [edit, setEdit] = useState<any>(null);
+    [edit, setEdit] = useState<any>(null),
+    [open, setOpen] = useState<Set<number>>(new Set());
+  useEffect(() => {
+    const r = videos && resumeVideo(videos);
+    if (r) setOpen(new Set([r.teacherId]));
+  }, [!!videos]);
   if (!videos) return <Load error={error} />;
   const filtered = videos.filter(
     (v) =>
@@ -47,6 +54,40 @@ export function Videos() {
           .toLocaleLowerCase("tr")
           .includes(search.toLocaleLowerCase("tr"))),
   );
+  const filtering = !!(topic || status || search);
+  const resume = resumeVideo(videos);
+  const groups: {
+    teacherId: number;
+    teacher: string;
+    subject: string;
+    videos: any[];
+    total: number;
+    watched: number;
+  }[] = [];
+  for (const v of filtered) {
+    let g = groups.find((x) => x.teacherId === v.teacherId);
+    if (!g) {
+      g = {
+        teacherId: v.teacherId,
+        teacher: v.teacher,
+        subject: catalog.subjects.find((s) => s.id === v.subjectId)?.name ?? "",
+        videos: [],
+        total: 0,
+        watched: 0,
+      };
+      groups.push(g);
+    }
+    g.videos.push(v);
+    g.total += v.durationMinutes;
+    g.watched += v.watchedMinutes;
+  }
+  const toggle = (id: number) =>
+    setOpen((o) => {
+      const c = new Set(o);
+      if (c.has(id)) c.delete(id);
+      else c.add(id);
+      return c;
+    });
   const total = filtered.reduce((s, v) => s + v.durationMinutes, 0),
     watched = filtered.reduce((s, v) => s + v.watchedMinutes, 0);
   const save = async (v: any) => {
@@ -156,86 +197,68 @@ export function Videos() {
           ))}
         </TextField>
       </Box>
+      {resume && !filtering && (
+        <Paper sx={{ p: 2.5, mb: 3 }} className="resume-card">
+          <Typography variant="overline" color="text.secondary">
+            Kaldığın yer
+          </Typography>
+          <VideoRow
+            v={resume}
+            onEdit={setEdit}
+            onWatched={(v) =>
+              save({ ...v, status: "İzlendi", watchedAt: null })
+            }
+          />
+        </Paper>
+      )}
       {filtered.length === 0 ? (
         <Empty text="Bu filtrelerde video bulunamadı." />
       ) : (
-        <Paper className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Video / konu</th>
-                <th>Hoca</th>
-                <th>Süre</th>
-                <th>Durum</th>
-                <th>İşlem</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((v) => (
-                <tr key={v.id}>
-                  <td>
-                    <Typography fontWeight={600}>
-                      {v.sequence}. {v.title}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {v.topic}
-                    </Typography>
-                  </td>
-                  <td>{v.teacher}</td>
-                  <td>
-                    {n(v.watchedMinutes, 1)} / {n(v.durationMinutes, 1)} dk.
-                  </td>
-                  <td>
-                    <Chip
-                      label={v.status}
-                      size="small"
-                      color={v.status === "İzlendi" ? "success" : "default"}
+        groups.map((g) => {
+          const isOpen = filtering || open.has(g.teacherId);
+          return (
+            <Paper key={g.teacherId} sx={{ mb: 1.5, overflow: "hidden" }}>
+              <Box
+                component="button"
+                className="group-head"
+                aria-expanded={isOpen}
+                onClick={() => toggle(g.teacherId)}
+              >
+                {isOpen ? <ExpandLess /> : <ExpandMore />}
+                <Box sx={{ flex: 1, minWidth: 0, textAlign: "left" }}>
+                  <Typography fontWeight={700}>{g.teacher}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {g.subject} · {g.videos.length} video ·{" "}
+                    {n(g.watched / 60, 1)} / {n(g.total / 60, 1)} saat
+                  </Typography>
+                  <LinearProgress
+                    variant="determinate"
+                    value={g.total ? (g.watched / g.total) * 100 : 0}
+                    sx={{ height: 5, borderRadius: 3, mt: 0.75, maxWidth: 420 }}
+                  />
+                </Box>
+                <Typography fontWeight={700}>
+                  %{n(g.total ? (g.watched / g.total) * 100 : 0, 1)}
+                </Typography>
+              </Box>
+              {isOpen && (
+                <Box className="video-list">
+                  {g.videos.map((v) => (
+                    <VideoRow
+                      key={v.id}
+                      v={v}
+                      highlight={v.id === resume?.id}
+                      onEdit={setEdit}
+                      onWatched={(v) =>
+                        save({ ...v, status: "İzlendi", watchedAt: null })
+                      }
                     />
-                    <Typography display="block" variant="caption">
-                      {date(v.watchedAt)}
-                    </Typography>
-                  </td>
-                  <td>
-                    <Stack direction="row">
-                      <Tooltip
-                        title={
-                          v.linkType === "Arama"
-                            ? "YouTube’da ara (doğrulanmamış bağlantı)"
-                            : "Videoyu aç"
-                        }
-                      >
-                        <IconButton
-                          href={v.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label="Videoyu aç"
-                        >
-                          <PlayCircleOutline />
-                        </IconButton>
-                      </Tooltip>
-                      <IconButton
-                        aria-label="İzleme kaydını düzenle"
-                        onClick={() => setEdit(v)}
-                      >
-                        <EditOutlined />
-                      </IconButton>
-                      {v.status !== "İzlendi" && (
-                        <IconButton
-                          aria-label="İzlendi işaretle"
-                          onClick={() =>
-                            save({ ...v, status: "İzlendi", watchedAt: null })
-                          }
-                        >
-                          <CheckCircleOutline />
-                        </IconButton>
-                      )}
-                    </Stack>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Paper>
+                  ))}
+                </Box>
+              )}
+            </Paper>
+          );
+        })
       )}
       <Dialog open={!!edit} onClose={() => setEdit(null)} fullWidth>
         <DialogTitle>İzleme kaydı</DialogTitle>
@@ -306,5 +329,107 @@ export function Videos() {
         </DialogActions>
       </Dialog>
     </>
+  );
+}
+
+/** Kaldığın video: önce yarım kalan (İzleniyor) en son video; yoksa en son
+ * izleme yapılan serideki bir sonraki izlenmemiş video; yoksa ilk bekleyen. */
+export function resumeVideo(videos: any[]): any | null {
+  const time = (v: any) => (v.watchedAt ? new Date(v.watchedAt).getTime() : 0);
+  const inProgress = videos
+    .filter((v) => v.status === "İzleniyor")
+    .sort((a, b) => time(b) - time(a));
+  if (inProgress.length) return inProgress[0];
+  const last = videos
+    .filter((v) => v.watchedAt && v.status === "İzlendi")
+    .sort((a, b) => time(b) - time(a) || b.sequence - a.sequence)[0];
+  const pending = (v: any) => v.status !== "İzlendi";
+  if (last) {
+    const next = videos
+      .filter(
+        (v) =>
+          v.teacherId === last.teacherId &&
+          v.sequence > last.sequence &&
+          pending(v),
+      )
+      .sort((a, b) => a.sequence - b.sequence)[0];
+    if (next) return next;
+  }
+  return videos.find(pending) ?? null;
+}
+
+function VideoRow({
+  v,
+  highlight,
+  onEdit,
+  onWatched,
+}: {
+  v: any;
+  highlight?: boolean;
+  onEdit: (v: any) => void;
+  onWatched: (v: any) => void;
+}) {
+  return (
+    <Box className={"video-row" + (highlight ? " highlight" : "")}>
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography fontWeight={600}>
+          {v.sequence}. {v.title}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          {v.topic} · {n(v.watchedMinutes, 1)} / {n(v.durationMinutes, 1)} dk.
+          {v.watchedAt ? " · " + date(v.watchedAt) : ""}
+        </Typography>
+        {v.note && (
+          <Typography variant="caption" display="block" color="text.secondary">
+            Not: {v.note}
+          </Typography>
+        )}
+      </Box>
+      <Chip
+        label={v.status}
+        size="small"
+        color={
+          v.status === "İzlendi"
+            ? "success"
+            : v.status === "İzleniyor"
+              ? "info"
+              : v.status === "Tekrar izlenecek"
+                ? "warning"
+                : "default"
+        }
+      />
+      <Stack direction="row">
+        <Tooltip
+          title={
+            v.linkType === "Arama"
+              ? "YouTube’da ara (doğrulanmamış bağlantı)"
+              : "Videoyu aç"
+          }
+        >
+          <IconButton
+            href={v.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Videoyu aç"
+          >
+            <PlayCircleOutline />
+          </IconButton>
+        </Tooltip>
+        <IconButton
+          aria-label="İzleme kaydını düzenle"
+          onClick={() => onEdit(v)}
+        >
+          <EditOutlined />
+        </IconButton>
+        {v.status !== "İzlendi" && (
+          <IconButton
+            aria-label="İzlendi işaretle"
+            onClick={() => onWatched(v)}
+          >
+            <CheckCircleOutline />
+          </IconButton>
+        )}
+      </Stack>
+    </Box>
   );
 }

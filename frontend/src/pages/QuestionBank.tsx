@@ -6,6 +6,7 @@ import {
   UploadFileOutlined,
 } from "@mui/icons-material";
 import {
+  Pagination,
   Alert,
   Box,
   Button,
@@ -24,9 +25,9 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { api, date, statusColor, type Question, type Topic } from "../api";
+import { api, date, n, statusColor, type Question, type Topic } from "../api";
 import {
   Empty,
   Load,
@@ -157,6 +158,8 @@ export function ImportDialog({
   );
 }
 
+const PAGE_SIZE = 50;
+
 export function QuestionBank() {
   const { catalog, notify } = useApp();
   const params = new URLSearchParams(useLocation().search);
@@ -170,18 +173,40 @@ export function QuestionBank() {
     [detail, setDetail] = useState<Question | null>(null),
     [history, setHistory] = useState<any>(null),
     [move, setMove] = useState(false),
-    [moveTo, setMoveTo] = useState("");
+    [moveTo, setMoveTo] = useState(""),
+    [debounced, setDebounced] = useState(""),
+    [page, setPage] = useState(1);
   const query = new URLSearchParams();
   if (subject) query.set("subjectId", subject);
   if (topic) query.set("topicId", topic);
   if (status) query.set("status", status);
-  if (search) query.set("search", search);
+  if (debounced) query.set("search", debounced);
   if (fav) query.set("favorite", "true");
+  query.set("page", String(page));
+  query.set("pageSize", String(PAGE_SIZE));
   const {
-    data: questions,
+    data: result,
     error,
     reload,
-  } = useLoad<Question[]>("/questions?" + query);
+  } = useLoad<{ items: Question[]; total: number; ids: number[] }>(
+    "/questions?" + query,
+  );
+  const questions = result?.items;
+  const pageCount = result
+    ? Math.max(1, Math.ceil(result.total / PAGE_SIZE))
+    : 1;
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(search.trim()), 350);
+    return () => clearTimeout(t);
+  }, [search]);
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount]);
+  // Filtre değişince ilk sayfaya dön ve seçimi temizle.
+  useEffect(() => {
+    setPage(1);
+    setSelected([]);
+  }, [subject, topic, status, debounced, fav]);
   const { data: stats, reload: reloadStats } = useLoad("/statistics");
   const bulk = async (action: string, value?: string, ids = selected) => {
     try {
@@ -368,20 +393,41 @@ export function QuestionBank() {
             />
           ) : (
             <>
-              <FormControlLabel
-                label={`Tümünü seç (${questions.length})`}
-                control={
-                  <Checkbox
-                    checked={
-                      selected.length === questions.length &&
-                      selected.length > 0
-                    }
-                    onChange={(_, v) =>
-                      setSelected(v ? questions.map((q) => q.id) : [])
-                    }
-                  />
-                }
-              />
+              <Stack
+                direction="row"
+                alignItems="center"
+                justifyContent="space-between"
+                flexWrap="wrap"
+                gap={1}
+              >
+                <FormControlLabel
+                  label={`Bu sayfayı seç (${questions.length})`}
+                  control={
+                    <Checkbox
+                      checked={
+                        questions.length > 0 &&
+                        questions.every((q) => selected.includes(q.id))
+                      }
+                      onChange={(_, v) => {
+                        const pageIds = questions.map((q) => q.id);
+                        setSelected(
+                          v
+                            ? [...new Set([...selected, ...pageIds])]
+                            : selected.filter((x) => !pageIds.includes(x)),
+                        );
+                      }}
+                    />
+                  }
+                />
+                {result!.total > questions.length && (
+                  <Button size="small" onClick={() => setSelected(result!.ids)}>
+                    Filtredeki tüm {n(result!.total)} soruyu seç
+                  </Button>
+                )}
+                <Typography variant="body2" color="text.secondary">
+                  {n(result!.total)} soru
+                </Typography>
+              </Stack>
               {questions.map((q) => (
                 <Paper key={q.id} sx={{ p: 2, mb: 1.5 }}>
                   <Stack direction="row" gap={1} alignItems="flex-start">
@@ -454,6 +500,19 @@ export function QuestionBank() {
                   </Stack>
                 </Paper>
               ))}
+              {pageCount > 1 && (
+                <Stack alignItems="center" mt={2}>
+                  <Pagination
+                    count={pageCount}
+                    page={page}
+                    onChange={(_, p) => {
+                      setPage(p);
+                      window.scrollTo({ top: 0 });
+                    }}
+                    color="primary"
+                  />
+                </Stack>
+              )}
             </>
           )}
         </Box>

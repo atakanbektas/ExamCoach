@@ -2,7 +2,11 @@ import { request } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 export default async () => {
-  execFileSync("python3", [path.resolve(process.cwd(), "../scripts/test-fixtures.py")], { stdio: "inherit" });
+  execFileSync(
+    "python3",
+    [path.resolve(process.cwd(), "../scripts/test-fixtures.py")],
+    { stdio: "inherit" },
+  );
   const c = await request.newContext({
     baseURL: "http://127.0.0.1:5174",
     extraHTTPHeaders: { "X-Requested-With": "KPSS2028" },

@@ -99,6 +99,49 @@ textarea {
   min-width: 160px;
   flex: 1;
 }
+.group-head {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 20px;
+  cursor: pointer;
+}
+.group-head:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.video-list {
+  border-top: 1px solid rgba(127, 127, 127, 0.18);
+}
+.video-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid rgba(127, 127, 127, 0.12);
+}
+.video-row:last-child {
+  border-bottom: 0;
+}
+.video-row.highlight {
+  background: rgba(46, 125, 110, 0.08);
+}
+.resume-card .video-row {
+  padding: 4px 0;
+  border: 0;
+}
+@media (max-width: 600px) {
+  .video-row {
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+  .video-row > .MuiBox-root {
+    flex-basis: 100%;
+  }
+}
 .table-wrap {
   overflow-x: auto;
 }

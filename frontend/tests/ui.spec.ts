@@ -99,11 +99,33 @@ test("Soru formu kaydeder; Kaydet ve Yeni ders/konuyu korur", async ({
   await page.getByRole("textbox", { name: /^Doğru cevap/ }).fill("Doğru");
   for (let i = 1; i <= 4; i++)
     await page
-      .getByRole("textbox", { name: new RegExp("^Yanlış cevap "+i) })
+      .getByRole("textbox", { name: new RegExp("^Yanlış cevap " + i) })
       .fill("Yanlış " + i);
   await page.getByRole("button", { name: "Kaydet ve Yeni Soru Ekle" }).click();
   await expect(page.getByText("Soru kaydedildi.")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: /^Soru metni/ })).toHaveValue("");
-  await expect(page.getByRole("combobox", { name: /^Ders/ })).toContainText("Tarih");
-  await expect(page.getByRole("combobox", { name: /^Konu/ })).toContainText("Giriş");
+  await expect(page.getByRole("textbox", { name: /^Soru metni/ })).toHaveValue(
+    "",
+  );
+  await expect(page.getByRole("combobox", { name: /^Ders/ })).toContainText(
+    "Tarih",
+  );
+  await expect(page.getByRole("combobox", { name: /^Konu/ })).toContainText(
+    "Giriş",
+  );
+});
+test("Videolar hocaya göre gruplanır; kaldığın yer kartı ve grup aç/kapa çalışır", async ({
+  page,
+}) => {
+  await page.goto("/videolar");
+  await expect(page.getByText("Kaldığın yer")).toBeVisible();
+  const heads = page.locator(".group-head");
+  await expect(heads).toHaveCount(6);
+  const closed = page.locator('.group-head[aria-expanded="false"]').first();
+  const before = await page.locator(".video-row").count();
+  await closed.click();
+  await expect
+    .poll(() => page.locator(".video-row").count())
+    .toBeGreaterThan(before);
+  await page.getByLabel("Video ara").fill("Giriş");
+  await expect(page.getByText("Kaldığın yer")).toHaveCount(0);
 });
