@@ -424,3 +424,15 @@ FodyWeavers.xsd
 
 # Official VS Code C# Dev Kit Extension exclusion
 #*.lscache
+
+# KPSS 2028 runtime and local secrets
+.env
+.env.*
+!.env.example
+backend/storage/
+backend/storage-test/
+frontend/dist/
+frontend/playwright-report/
+frontend/test-results/
+frontend/*.tsbuildinfo
+backups/

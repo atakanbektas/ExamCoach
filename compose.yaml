@@ -1,0 +1,45 @@
+name: examcoach
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: examcoach
+      POSTGRES_USER: examcoach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      TZ: Europe/Istanbul
+    volumes:
+      - database:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U examcoach -d examcoach']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
+      ConnectionStrings__Default: Host=db;Database=examcoach;Username=examcoach;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      InitialPassword: ${INITIAL_PASSWORD:?Set INITIAL_PASSWORD in .env}
+      TZ: Europe/Istanbul
+      Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
+    volumes:
+      - files:/app/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - '127.0.0.1:${HTTP_PORT:-8080}:80'
+    depends_on:
+      - api
+    restart: unless-stopped
+volumes:
+  database:
+  files:

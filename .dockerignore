@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/bin
+**/obj
+**/dist
+**/storage*
+**/playwright-report
+**/test-results
+.env
+backups
