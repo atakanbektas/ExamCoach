@@ -1,0 +1,311 @@
+import {
+  ArrowForward,
+  EditOutlined,
+  FlagOutlined,
+  Star,
+  StarBorder,
+} from "@mui/icons-material";
+import {
+  Alert,
+  Box,
+  Button,
+  IconButton,
+  LinearProgress,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api, n, type Question } from "../api";
+import { Load, PageTitle, Stat, useApp, useLoad } from "../components/common";
+import { OptionLike, QuestionView } from "../components/QuestionView";
+
+export function TestPlayer() {
+  const { id } = useParams();
+  const { data: test, error, setData } = useLoad<any>("/tests/" + id);
+  const { notify } = useApp();
+  const [index, setIndex] = useState<number | null>(null),
+    [busy, setBusy] = useState(false),
+    [seconds, setSeconds] = useState(0);
+  const current = index ?? test?.currentIndex ?? 0;
+  const item = test?.questions[current];
+  const reveal =
+    !!test?.completedAt || (test?.mode === "Öğrenme" && item?.answered);
+  const q: Question | undefined = item?.question;
+  const navigate = useNavigate();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (test)
+        setSeconds(
+          Math.max(
+            0,
+            Math.floor(
+              (new Date(test.completedAt ?? new Date()).getTime() -
+                new Date(test.startedAt).getTime()) /
+                1000,
+            ),
+          ),
+        );
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [test]);
+  const answer = useCallback(
+    async (optionId: number | null) => {
+      if (
+        busy ||
+        !test ||
+        test.completedAt ||
+        (test.mode === "Öğrenme" && item?.answered) ||
+        item?.excluded
+      )
+        return;
+      setBusy(true);
+      try {
+        setData(
+          await api(
+            "/tests/" + id + "/questions/" + item.questionId + "/answer",
+            { optionId },
+          ),
+        );
+      } catch (e) {
+        notify((e as Error).message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [busy, test, item, id, notify, setData],
+  );
+  const go = useCallback(
+    async (i: number) => {
+      if (!test || i < 0 || i >= test.questions.length) return;
+      setIndex(i);
+      try {
+        await api("/tests/" + id + "/position/" + i, {}, "PUT");
+      } catch (e) {
+        notify((e as Error).message);
+      }
+    },
+    [test, id, notify],
+  );
+  useEffect(() => {
+    const fn = (e: KeyboardEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey
+      )
+        return;
+      const key = e.key.toUpperCase();
+      const pos =
+        "12345".indexOf(key) >= 0 ? "12345".indexOf(key) : "ABCDE".indexOf(key);
+      if (pos >= 0 && q) {
+        e.preventDefault();
+        void answer(q.options[pos].id);
+      }
+      if (key === "ENTER" && reveal) {
+        e.preventDefault();
+        void go(current + 1);
+      }
+    };
+    window.addEventListener("keydown", fn);
+    return () => window.removeEventListener("keydown", fn);
+  }, [q, answer, reveal, current, go]);
+  if (!test || !q) return <Load error={error} />;
+  return (
+    <>
+      <PageTitle
+        title={test.completedAt ? "Test sonuçları" : `${test.mode} modu`}
+        sub={`Test #${test.id} · ${Math.floor(seconds / 60)} dk. ${seconds % 60} sn.`}
+        action={
+          <Button onClick={() => navigate("/testler")}>
+            {test.completedAt ? "Testlere dön" : "Kaydet ve ara ver"}
+          </Button>
+        }
+      />
+      {test.result && (
+        <Box className="grid four" mb={3}>
+          <Stat label="Doğru" value={test.result.correct} />
+          <Stat label="Yanlış" value={test.result.wrong} />
+          <Stat label="Boş" value={test.result.blank} />
+          <Stat
+            label="Net"
+            value={n(test.result.net, 2)}
+            sub={`${test.result.excluded} soru hariç tutuldu`}
+          />
+        </Box>
+      )}
+      <Box className="test-layout">
+        <Paper sx={{ p: { xs: 2, sm: 4 } }}>
+          <Stack direction="row" justifyContent="space-between" mb={2}>
+            <Typography fontWeight={700}>
+              Soru {current + 1} / {test.questions.length}
+            </Typography>
+            <Stack direction="row">
+              <IconButton
+                aria-label="Favoriye ekle"
+                onClick={async () => {
+                  await api("/questions/bulk", {
+                    ids: [q.id],
+                    action: "favorite",
+                  });
+                  notify("Favori durumu güncellendi.");
+                }}
+              >
+                {q.favorite ? <Star color="warning" /> : <StarBorder />}
+              </IconButton>
+              <IconButton
+                aria-label="Soruyu düzenle"
+                component={Link}
+                to={"/soru-duzenle/" + q.id}
+              >
+                <EditOutlined />
+              </IconButton>
+              <IconButton
+                aria-label="Saçma soru olarak işaretle"
+                onClick={async () => {
+                  const reason = prompt(
+                    "Saçma soru olarak işaretlensin mi? İsteğe bağlı neden yazın.",
+                  );
+                  if (reason === null) return;
+                  try {
+                    await api("/questions/bulk", {
+                      ids: [q.id],
+                      action: "status",
+                      status: "Saçma soru",
+                      reason,
+                    });
+                    setData(await api("/tests/" + id));
+                  } catch (e) {
+                    notify((e as Error).message);
+                  }
+                }}
+              >
+                <FlagOutlined />
+              </IconButton>
+            </Stack>
+          </Stack>
+          <LinearProgress
+            sx={{ mb: 3, height: 5, borderRadius: 4 }}
+            variant="determinate"
+            value={((current + 1) / test.questions.length) * 100}
+          />
+          {item.excluded ? (
+            <Alert severity="info">
+              Bu soru devre dışı bırakıldı; teste ve sonuca dahil edilmeyecek.
+            </Alert>
+          ) : (
+            <QuestionView
+              question={q}
+              selected={item.selectedOptionId}
+              onSelect={answer}
+              revealed={reveal}
+              disabled={
+                busy ||
+                !!test.completedAt ||
+                (test.mode === "Öğrenme" && item.answered)
+              }
+            />
+          )}
+          <Stack
+            direction="row"
+            justifyContent="space-between"
+            gap={1}
+            mt={3}
+            flexWrap="wrap"
+          >
+            <Button disabled={current === 0} onClick={() => go(current - 1)}>
+              Önceki
+            </Button>
+            {!test.completedAt && !reveal && (
+              <Button onClick={() => answer(null)} disabled={busy}>
+                Boş bırak
+              </Button>
+            )}
+            <Button
+              variant="contained"
+              endIcon={<ArrowForward />}
+              disabled={current === test.questions.length - 1}
+              onClick={() => go(current + 1)}
+            >
+              Sonraki
+            </Button>
+          </Stack>
+        </Paper>
+        <Paper sx={{ p: 2, alignSelf: "start" }}>
+          <Typography fontWeight={650} mb={2}>
+            Soru haritası
+          </Typography>
+          <Box className="question-map">
+            {test.questions.map((x: any, i: number) => (
+              <Button
+                key={x.questionId}
+                variant={current === i ? "contained" : "outlined"}
+                color={
+                  test.completedAt &&
+                  x.question.options.some(
+                    (o: OptionLike) =>
+                      o.isCorrect && o.id === x.selectedOptionId,
+                  )
+                    ? "success"
+                    : test.completedAt && !x.excluded
+                      ? "error"
+                      : "primary"
+                }
+                sx={{
+                  minWidth: 40,
+                  p: 0,
+                  bgcolor:
+                    !test.completedAt && x.answered && current !== i
+                      ? "action.selected"
+                      : undefined,
+                }}
+                onClick={() => go(i)}
+              >
+                {i + 1}
+              </Button>
+            ))}
+          </Box>
+          {!test.completedAt && (
+            <Button
+              fullWidth
+              color="secondary"
+              variant="contained"
+              sx={{ mt: 3 }}
+              disabled={busy}
+              onClick={async () => {
+                if (
+                  !confirm("Testi bitir? Cevaplanmayan sorular boş sayılacak.")
+                )
+                  return;
+                setBusy(true);
+                try {
+                  setData(await api("/tests/" + id + "/finish", {}));
+                  setIndex(0);
+                } catch (e) {
+                  notify((e as Error).message);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Testi bitir
+            </Button>
+          )}
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            display="block"
+            mt={2}
+          >
+            1–5 veya A–E: şık seç
+            <br />
+            Enter: sonraki soru (öğrenme)
+          </Typography>
+        </Paper>
+      </Box>
+    </>
+  );
+}

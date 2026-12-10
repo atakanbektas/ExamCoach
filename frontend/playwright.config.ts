@@ -13,7 +13,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5174",
     storageState: "/tmp/examcoach-test-auth.json",
     launchOptions: {
-      executablePath: "/usr/bin/chromium",
+      executablePath: process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium",
       args: ["--no-sandbox"],
     },
     screenshot: "only-on-failure",
