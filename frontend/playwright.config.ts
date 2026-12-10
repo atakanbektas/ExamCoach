@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { existsSync } from "node:fs";
 export default defineConfig({
   testDir: "./tests",
   fullyParallel: false,
@@ -13,7 +14,9 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:5174",
     storageState: "/tmp/examcoach-test-auth.json",
     launchOptions: {
-      executablePath: process.env.CHROMIUM_PATH ?? "/opt/pw-browsers/chromium",
+      executablePath:
+        process.env.CHROMIUM_PATH ??
+        (existsSync("/usr/bin/chromium") ? "/usr/bin/chromium" : undefined),
       args: ["--no-sandbox"],
     },
     screenshot: "only-on-failure",

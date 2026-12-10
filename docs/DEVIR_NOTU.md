@@ -2,6 +2,15 @@
 
 10 Aralık 2026. Kullanıcı mevcut geliştirmeyi GitHub üzerinden başka bir asistana devretmek istedi. Bu commit, çalışan geliştirme sürümünün ve henüz tamamlanmamış doğrulamaların teslimidir; üretime hazır olduğuna dair nihai onay değildir.
 
+## Güncelleme: 10 Aralık 2026, ZIP/patch entegrasyonu (Codex)
+
+- Kullanıcının gönderdiği `ExamCoach.zip` ile üç commit içeren patch paketi karşılaştırıldı: patch'ler önceki `ce4a0ca` commit'ine uygulandığında ZIP içeriğiyle dosya dosya aynı sonuç oluştu. Üç Claude commit'i yazar bilgisi korunarak uygulandı.
+- Güncel backend yeniden derlendi: **0 hata, 0 uyarı**. Frontend TypeScript + Vite üretim derlemesi geçti.
+- API güncel binary ile yeniden başlatıldı. Ayrı `examcoach_test` PostgreSQL veritabanında **13/13 Playwright testi geçti (50,4 saniye)**. Bu koşu önceki notta bekleyen `UploadSafety` değişikliklerini içeren kodu da kullandı.
+- Kalıcılık testi bu ortamda da iki aşamalı çalıştırıldı: test API yeniden başlatıldıktan sonra soru, yarım test, seçilen cevap, şık sırası ve video ilerlemesi birebir korundu.
+- `docs/TEST_ETME.md` eklendi. Playwright'ın Cloud'a özel sabit tarayıcı yolu kaldırıldı; `CHROMIUM_PATH`, sistem Chromium'u veya Playwright tarafından kurulan tarayıcı kullanılabilir.
+- Docker Compose uçtan uca ve tam yedek/geri yükleme tatbikatı bu entegrasyonda yapılmadı; aşağıdaki önceki ortam kısıtları hâlâ doğrulama sınırıdır. Üretime yayın yapılmadı.
+
 ## Güncelleme: 10 Aralık 2026, ikinci oturum (Claude)
 
 - Codex'in teslim ettiği sürüm yeni ortamda kuruldu (apt `dotnet-sdk-10.0`, PostgreSQL 16). 11 Playwright testinin hepsi geçti; yeniden başlatma kalıcılık testi (`check-persistence.mjs before/after`) **geçti**.

@@ -1,5 +1,7 @@
 # KPSS 2028
 
+İlk kez denemek için: **[Adım adım yerel test rehberi](docs/TEST_ETME.md)**.
+
 Tek kullanıcılı KPSS çalışma alanı: video ilerlemesi, kişisel soru bankası, öğrenme/sınav modu, yanlış soru akışı, aralıklı tekrar ve çalışma istatistikleri.
 
 ASP.NET Core .NET 10 + EF Core + PostgreSQL; React/TypeScript/Vite + Material UI. Basit monolit API ve ayrı frontend. Arayüz Türkçe, gün sınırları Europe/Istanbul. Sahte soru veya istatistik eklenmez. Kaynak Excel'in 402 videosu başlangıçta gerçek verilerle aktarılır.
@@ -97,7 +99,7 @@ Checksum doğrulanır, API durdurulur, PostgreSQL transaction içinde geri yükl
 
 ## Otomatik testler
 
-Testler **ayrı** `examcoach_test` PostgreSQL veritabanı ve 5081 API / 5174 Vite kullanır; kişisel veritabanında çalıştırmayın. Python `openpyxl` ve Pillow test XLSX/PNG üretimi için gerekir; test kurulumu `scripts/test-fixtures.py` dosyasını kendisi çalıştırır. Chromium yolu `CHROMIUM_PATH` ile verilir (varsayılan `/opt/pw-browsers/chromium`); kendi bilgisayarınızda `npx playwright install chromium` kurup `CHROMIUM_PATH` değerini o yola ayarlayın.
+Testler **ayrı** `examcoach_test` PostgreSQL veritabanı ve 5081 API / 5174 Vite kullanır; kişisel veritabanında çalıştırmayın. Python `openpyxl` ve Pillow test XLSX/PNG üretimi için gerekir; test kurulumu `scripts/test-fixtures.py` dosyasını kendisi çalıştırır. Chromium yolu `CHROMIUM_PATH` ile verilebilir. `/usr/bin/chromium` varsa kullanılır; yoksa `frontend` klasöründe `npx playwright install chromium` ile kurulan Playwright tarayıcısı kullanılır.
 
 ```bash
 # Önceden ayrı examcoach_test veritabanını oluşturun. API'yi test veritabanıyla 5081'de başlatın:
