@@ -2,6 +2,15 @@
 
 10 Aralık 2026. Kullanıcı mevcut geliştirmeyi GitHub üzerinden başka bir asistana devretmek istedi. Bu commit, çalışan geliştirme sürümünün ve henüz tamamlanmamış doğrulamaların teslimidir; üretime hazır olduğuna dair nihai onay değildir.
 
+## Güncelleme: 10 Aralık 2026, ikinci oturum (Claude)
+
+- Codex'in teslim ettiği sürüm yeni ortamda kuruldu (apt `dotnet-sdk-10.0`, PostgreSQL 16). 11 Playwright testinin hepsi geçti; yeniden başlatma kalıcılık testi (`check-persistence.mjs before/after`) **geçti**.
+- Kod okunur hale getirildi: backend CSharpier ile biçimlendirildi (davranış değişmedi). `frontend/src/main.tsx` sayfalara bölündü: `src/pages/*`, `src/components/*`.
+- Eğitim Videoları: hocaya göre katlanabilir gruplar, grup ilerlemesi, "Kaldığın yer" kartı, mobil uyumlu satırlar. Ana sayfada sıradaki video ve doğrudan YouTube bağlantısı; eksik "Yanlışları tekrar et" hızlı butonu eklendi.
+- Soru Bankası: sunucu taraflı sayfalama (`page`, `pageSize` → `{items,total,ids}`; parametresiz istek eski dizi yanıtını korur), bekletmeli ve büyük/küçük harf duyarsız arama (ILIKE), filtredeki tüm soruları seçme.
+- Test kurulumu fixture'ları kendisi üretir; Chromium yolu `CHROMIUM_PATH`. Toplam **13 test geçti**.
+- Hâlâ doğrulanmadı: Docker Compose uçtan uca ve yedek/geri yükleme tatbikatı. Bu ortamda Docker daemon yok.
+
 ## Önce okunacaklar
 
 1. `docs/GEREKSINIMLER.md`: kullanıcının tam talebi; kapsamın asıl kaynağı.
@@ -33,12 +42,12 @@
 ## Kalan işler / bilinen sınırlar
 
 1. **Docker Compose uçtan uca çalıştırması henüz geçmedi.** .NET Docker imajı indirmesi ortam ağ politikasında `centralus.data.mcr.microsoft.com` 403 engeline takıldı. İzin Cloud taslağına kaydedildi ama canlı ortama uygulanmış olduğu doğrulanmadı. Frontend Docker build ise npm indirmesinde `SELF_SIGNED_CERT_IN_CHAIN` verdi; Cloud oturumunun CA'sını BuildKit secret ile doğru şekilde kullanmak gerekiyor. TLS doğrulaması kapatılmadı. Docker dışı .NET/npm kurulumları ve uygulama çalıştı.
-2. **Yeniden başlatma kalıcılık testi tamamlanmadı.** `node scripts/check-persistence.mjs before` ayrı test DB'de baseline oluşturdu. Test API'si yeniden başlatıldıktan sonra `after` aşaması çalıştırılmalı. `/tmp` baseline yeni makineye taşınmaz; yeni ortamda iki aşamayı tekrar çalıştırın.
+2. ~~Yeniden başlatma kalıcılık testi tamamlanmadı.~~ İkinci oturumda geçti. `node scripts/check-persistence.mjs before` ayrı test DB'de baseline oluşturdu. Test API'si yeniden başlatıldıktan sonra `after` aşaması çalıştırılmalı. `/tmp` baseline yeni makineye taşınmaz; yeni ortamda iki aşamayı tekrar çalıştırın.
 3. **Backup/restore scriptlerinin gerçek geri yükleme tatbikatı henüz yapılmadı.** Kullanıcı veritabanında denemeyin; ayrı DB/volume'lerle doğrulayın.
 4. Tüm 21 bölüm gereksinimiyle son kapsam denetimi ve üretim güvenlik/UX incelemesi henüz yapılmadı. Mevcut testler tüm özelliklerin eksiksiz kabul testi değildir. Şifre değiştirme/rate-limit, PDF, klavye, sürükleme/pano, ileri konu hiyerarşisi ve çoklu görsel ZIP round-trip için ek uçtan uca testler yararlı.
 5. ZIP dışa aktarımındaki Excel tek `GorselDosya` sütununda ilk soru görselini taşır; diğer görseller/ilişkiler `soru-verileri.json` içinde ve ZIP'te korunur. UI içe aktarıcı bu JSON manifestini geri yüklemez. Tam geçmiş+görsel+PDF geri yüklemesi DB/dosya yedeğiyle yapılır.
 6. Ders planındaki bütün hücreler denetim kayıtlarında korunur; tüm Excel özet alanları için ayrı düzenleme ekranı yoktur. Konu açıklamaları ve yaklaşık eşlemeler kaynaktaki gibi korunur.
-7. Frontend sayfaları şu anda büyük `frontend/src/main.tsx` dosyasında. Bölümlere ayırmak bakım kolaylığı sağlar. Backend dosyaları da biçimlendirilebilir.
+7. ~~Frontend tek dosya~~: bölündü (ikinci oturum). Backend endpoint'leri hâlâ büyük ölçüde `Program.cs` içinde; ileride gruplara ayrılabilir.
 8. Cloud kurulum taslağındaki eski `start_skill`, uygulama kodundan önceki Excel bekleme durumunu anlatıyor olabilir; yeni çalışan komutlarla güncellenmeli. GitHub kaynakları bu taslaktan bağımsızdır.
 9. Domain/DNS/HTTPS canlı yayın yapılmadı. Secret, gerçek DB şifresi, session cookie/anahtarları veya kullanıcı yükleme alanı Git'e dahil edilmedi.
 

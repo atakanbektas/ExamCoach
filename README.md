@@ -43,7 +43,13 @@ npm run dev -- --host 127.0.0.1
 
 Vite `/api` isteklerini 5080 portuna aktarır. `npm run build` TypeScript kontrolünü ve üretim derlemesini çalıştırır. `dotnet build backend` API'yi derler. Varsayılan görsel alanı `backend/storage`, `StoragePath` ile değiştirilebilir. `SeedWorkbook` tam dosya yolu ile değiştirilebilir.
 
-Cloud ortamında SDK `/workspace/tools/dotnet`, NuGet cache `/workspace/.nuget/packages`, CLI ana dizini `/workspace/.dotnet-home` altındadır. `scripts/dev-api.py`, değerlerini yazdırmadan `/workspace/examcoach-local.env` dosyasını okur ve yalnız localhost'ta başlatır. Önce `dotnet build backend` gerekir. Mevcut checkout kullanılır; her görev zaten izoledir.
+Ubuntu 24.04'te .NET 10 SDK `sudo apt-get install dotnet-sdk-10.0` ile kurulabilir. `scripts/dev-api.py` eski Cloud ortamına özeldir (`/workspace/...` yolları); başka ortamlarda yukarıdaki environment variable yöntemini kullanın.
+
+### Kod yapısı
+
+- `backend/Program.cs`: başlangıç, auth, katalog, video, soru, tekrar, ayar ve not endpoint'leri. Diğer endpoint grupları `TestApi.cs`, `QuestionExcel.cs`, `StatisticsApi.cs`, `FileApi.cs` içindedir.
+- `frontend/src/main.tsx`: tema, giriş kontrolü, menü ve yönlendirme. Ekranlar `frontend/src/pages/`, ortak bileşenler `frontend/src/components/` altındadır.
+- Biçimlendirme: backend `dotnet tool restore && dotnet csharpier format backend`, frontend `npx --prefix frontend prettier --write frontend/src frontend/tests`.
 
 ## Kullanım
 
@@ -91,12 +97,13 @@ Checksum doğrulanır, API durdurulur, PostgreSQL transaction içinde geri yükl
 
 ## Otomatik testler
 
-Testler **ayrı** `examcoach_test` PostgreSQL veritabanı ve 5081 API / 5174 Vite kullanır; kişisel veritabanında çalıştırmayın. Python `openpyxl` ve Pillow test XLSX/PNG üretimi için gerekir. Chromium `/usr/bin/chromium` bulunmalıdır; farklı sistemde Playwright config'te `executablePath` kaldırılarak `npx playwright install chromium` kullanılabilir.
+Testler **ayrı** `examcoach_test` PostgreSQL veritabanı ve 5081 API / 5174 Vite kullanır; kişisel veritabanında çalıştırmayın. Python `openpyxl` ve Pillow test XLSX/PNG üretimi için gerekir; test kurulumu `scripts/test-fixtures.py` dosyasını kendisi çalıştırır. Chromium yolu `CHROMIUM_PATH` ile verilir (varsayılan `/opt/pw-browsers/chromium`); kendi bilgisayarınızda `npx playwright install chromium` kurup `CHROMIUM_PATH` değerini o yola ayarlayın.
 
 ```bash
-python scripts/test-fixtures.py
-# Önceden ayrı examcoach_test veritabanını oluşturun.
-EXAMCOACH_DB=examcoach_test EXAMCOACH_PORT=5081 python scripts/dev-api.py
+# Önceden ayrı examcoach_test veritabanını oluşturun. API'yi test veritabanıyla 5081'de başlatın:
+ConnectionStrings__Default='Host=127.0.0.1;Database=examcoach_test;Username=examcoach;Password=YEREL_DB_SIFRESI' \
+  ASPNETCORE_ENVIRONMENT=Development ASPNETCORE_URLS=http://127.0.0.1:5081 StoragePath=/tmp/kpss-test-storage \
+  dotnet run --project backend --no-launch-profile
 # Ayrı terminal:
 EXAMCOACH_API=http://127.0.0.1:5081 npm --prefix frontend run dev -- --host 127.0.0.1 --port 5174
 # Ayrı terminal:
