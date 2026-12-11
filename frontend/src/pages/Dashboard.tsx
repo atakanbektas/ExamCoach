@@ -70,7 +70,10 @@ export function Dashboard() {
         title="Merhaba Atakan 👋"
         sub="Bugün hedefin için güzel bir gün. Kaldığın yerden devam et."
         action={
-          <Chip label="HEDEF · KPSS 2028" color="primary" variant="outlined" />
+          <Stack direction="row" gap={1} flexWrap="wrap">
+            <Chip label="ATAKAN BEKTAŞ" color="primary" />
+            <Chip label="HEDEF · KPSS 2028" color="primary" variant="outlined" />
+          </Stack>
         }
       />
       <Paper className="hero">
