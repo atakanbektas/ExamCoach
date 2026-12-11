@@ -2,6 +2,17 @@
 
 10 Aralık 2026. Kullanıcı mevcut geliştirmeyi GitHub üzerinden başka bir asistana devretmek istedi. Bu commit, çalışan geliştirme sürümünün ve henüz tamamlanmamış doğrulamaların teslimidir; üretime hazır olduğuna dair nihai onay değildir.
 
+## Güncelleme: 11 Aralık 2026, Docker ve geri yükleme doğrulaması (Codex)
+
+- Cloud için `compose.cloud.yaml` ve `scripts/build-cloud-images.sh` eklendi. Microsoft registry CDN izni beklenmeden, kurulu resmi .NET 10 SDK/çalışma zamanı ile yerelde derlenmiş çıktı Debian Bookworm imajına alınır; frontend üretim çıktısı Nginx'e alınır. Ana `compose.yaml` ve Microsoft tabanlı standart Dockerfile'lar korunur. TLS veya paket imza doğrulaması kapatılmadı.
+- Bu Cloud derleme scripti restore, publish, npm ci, Vite build ve iki Docker imajı üretimini başarıyla tamamladı. Runtime dosya izinleri root olmayan API kullanıcısı için düzeltildi.
+- `examcoach-cloud` Compose projesi Nginx, API ve PostgreSQL ile çalışıyor. 8080'de health ve giriş doğrulandı; kaynak Excel 402 videoyla yüklendi. Gerçek çalışma verisine test soruları eklenmedi.
+- Ayrı `examcoach-verify` Compose projesinde, **Docker üzerindeki 13 testin tamamı geçti (16,6 saniye)**. Test adresi artık `EXAMCOACH_TEST_URL` ile değiştirilebilir.
+- Test projesinde gerçek `scripts/backup.sh` ve `scripts/restore.sh` çalıştırıldı. PostgreSQL dump ve dosya arşivi checksum'ları doğrulandı. Yeniden başlatma ve geri yükleme sonrasında soru, yarım test, cevap/şık sırası, video ilerlemesi ve yüklenen görsellerin SHA-256 değerleri aynı kaldı.
+- Yedek: `/workspace/examcoach-backups/docker-verification` (Git dışı). Özel Cloud ayarları `.env.cloud` (Git dışı); tekrar başlatma `scripts/start-cloud.sh` ile yapılır. Çalışan proseslere güvenilmez; Docker restart politikaları ve startup talimatları kullanılır.
+- Önceki “Docker ve geri yükleme henüz doğrulanmadı” notları bu **Cloud alternatif derleme yolu** için artık geçerli değildir. Standart Microsoft registry imaj yolunu ve canlı domain/DNS/HTTPS yayını bu ortamda doğruladığımız anlamına gelmez.
+- HTTP preview portu bu ortamda henüz tanımlı değil. Uygulama Cloud içinde çalışmaktadır; kullanıcıya erişilebilir barındırılan URL üretmek için platformun HTTP Previews ayarı gereklidir.
+
 ## Güncelleme: 10 Aralık 2026, ZIP/patch entegrasyonu (Codex)
 
 - Kullanıcının gönderdiği `ExamCoach.zip` ile üç commit içeren patch paketi karşılaştırıldı: patch'ler önceki `ce4a0ca` commit'ine uygulandığında ZIP içeriğiyle dosya dosya aynı sonuç oluştu. Üç Claude commit'i yazar bilgisi korunarak uygulandı.

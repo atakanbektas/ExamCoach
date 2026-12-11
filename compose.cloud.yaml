@@ -1,0 +1,13 @@
+# Optional: builds from the locally compiled artifacts prepared by scripts/build-cloud-images.sh.
+# This is a separate build route for managed environments that cannot pull the Microsoft registry.
+services:
+  api:
+    image: examcoach-cloud-api:latest
+    build:
+      context: ${CLOUD_BUILD_CONTEXT:-./.cloud-build}
+      dockerfile: api.Dockerfile
+  frontend:
+    image: examcoach-cloud-frontend:latest
+    build:
+      context: ${CLOUD_BUILD_CONTEXT:-./.cloud-build}
+      dockerfile: frontend.Dockerfile

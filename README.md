@@ -115,3 +115,26 @@ npm --prefix frontend run test:e2e
 Playwright API testleri gerçek PostgreSQL üzerinde; arayüz testleri masaüstü ve 390px mobil Chromium'da çalışır. Çıktılar `frontend/playwright-report` altına yazılır (Git dışı).
 
 Yeniden başlatma testi: `node scripts/check-persistence.mjs before`, yalnız test API sürecini durdurup aynı veritabanıyla başlatın, `node scripts/check-persistence.mjs after`. Soru, yarım test, cevap seçimi, şık sırası ve izleme ilerlemesi birebir karşılaştırılır.
+
+## Cloud ortamında doğrulanmış Docker yolu
+
+Standart Dockerfile'lar Microsoft registry kullanır. Yönetilen Cloud ortamında bu registry'nin CDN izni yoksa `compose.cloud.yaml` alternatifi kurulu resmi Linux .NET 10 SDK/çalışma zamanı ve yereldeki npm kurulumuyla imaj hazırlar. Paket/TLS doğrulaması korunur; SDK indirilmesi bu scriptin görevi değildir.
+
+```bash
+export DOTNET_ROOT=/workspace/tools/dotnet
+export DOTNET_CLI_HOME=/workspace/.dotnet-home
+export NUGET_PACKAGES=/workspace/.nuget/packages
+export NPM_CONFIG_CACHE=/workspace/.npm
+export CLOUD_BUILD_CONTEXT=/workspace/examcoach-container
+# Mevcut .env.cloud içindeki özel ayarları terminale yazdırmadan kullanın:
+# Compose scriptleri için COMPOSE_ENV_FILES=.env.cloud atanabilir.
+export COMPOSE_ENV_FILES=.env.cloud
+scripts/build-cloud-images.sh
+scripts/start-cloud.sh
+```
+
+`.env.cloud`, `.env.example` biçimindedir; mevcut kurulumdaki dosyayı değiştirmeyin. API ilk şifreyi yalnız kullanıcı yokken oluşturur. `scripts/start-cloud.sh` hazır imajları başlatır ve health yanıtını kontrol eder. Docker volume'leri veriyi korur.
+
+Bu yolda **13 Docker API/arayüz testi**, servis yeniden başlatma ve ayrı test veritabanında **gerçek yedek/geri yükleme kontrolü** geçti. Görsel dosyaları SHA-256 ile karşılaştırıldı. Test runner için `EXAMCOACH_TEST_URL=http://127.0.0.1:8082` verilebilir; bu adres ayrı test Compose projesine ait olmalıdır. Kişisel çalışma veritabanında otomatik test çalıştırmayın.
+
+Cloud uygulaması 8080 portunda çalışır. Bu Cloud'un localhost adresi kendi bilgisayarınızın localhost'u değildir. Kullanıcı erişimi için ortamın HTTP Previews/SSH yönlendirme özelliği gerekir; GitHub'a push etmek canlı yayın anlamına gelmez.

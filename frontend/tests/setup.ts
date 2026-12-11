@@ -8,7 +8,7 @@ export default async () => {
     { stdio: "inherit" },
   );
   const c = await request.newContext({
-    baseURL: "http://127.0.0.1:5174",
+    baseURL: process.env.EXAMCOACH_TEST_URL ?? "http://127.0.0.1:5174",
     extraHTTPHeaders: { "X-Requested-With": "KPSS2028" },
   });
   const r = await c.post("/api/auth/login", {

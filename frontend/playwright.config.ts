@@ -11,7 +11,7 @@ export default defineConfig({
     ["html", { open: "never", outputFolder: "playwright-report" }],
   ],
   use: {
-    baseURL: "http://127.0.0.1:5174",
+    baseURL: process.env.EXAMCOACH_TEST_URL ?? "http://127.0.0.1:5174",
     storageState: "/tmp/examcoach-test-auth.json",
     launchOptions: {
       executablePath:

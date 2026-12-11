@@ -91,4 +91,7 @@ Bu komut sunucuları kendisi başlatmaz; README'deki test API/Vite komutları ö
 
 ## Doğrulama sınırı
 
-Bu sürüm için yerel .NET/React derlemeleri ve ayrı PostgreSQL üzerindeki otomatik test sonuçları `docs/DEVIR_NOTU.md` dosyasında belirtilir. Docker Compose'un tamamı bu Cloud ortamında henüz doğrulanmadı: önceki denemelerde Microsoft imaj indirme adresi ağ politikasına, npm indirmeleri Cloud proxy CA güvenine takıldı. Bunlar kendi bilgisayarınızdaki Docker kurulumunda da aynı hatanın olacağını göstermez. TLS doğrulamasını kapatmayın. Canlı yayın ve tam yedek/geri yükleme tatbikatı ayrı işlerdir.
+Bu sürüm için yerel .NET/React derlemeleri ve ayrı PostgreSQL üzerindeki otomatik test sonuçları `docs/DEVIR_NOTU.md` dosyasında belirtilir. Standart Microsoft registry imaj yoluyla Docker Compose bu Cloud ortamında doğrulanmadı: önceki denemelerde Microsoft imaj indirme adresi ağ politikasına, npm indirmeleri Cloud proxy CA güvenine takıldı. Bunlar kendi bilgisayarınızdaki Docker kurulumunda da aynı hatanın olacağını göstermez. TLS doğrulamasını kapatmayın. Canlı yayın ve tam yedek/geri yükleme tatbikatı ayrı işlerdir.
+
+
+11 Aralık güncellemesi: `compose.cloud.yaml` alternatif derleme yoluyla Docker servisleri başlatıldı, 13 test geçti; gerçek yedek/geri yükleme ve görsel checksum doğrulaması yapıldı. Ayrıntılar README'nin Cloud bölümündedir. Yukarıdaki standart Docker Desktop adımları değişmedi.

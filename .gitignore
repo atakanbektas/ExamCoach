@@ -436,3 +436,5 @@ frontend/playwright-report/
 frontend/test-results/
 frontend/*.tsbuildinfo
 backups/
+
+.cloud-build/
