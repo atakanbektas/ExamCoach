@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   test,
   expect,
@@ -83,7 +85,9 @@ test("Oturumsuz API, görsel ve materyal erişimi; CSRF koruması", async ({
       file: {
         name: "map.png",
         mimeType: "image/png",
-        buffer: fs.readFileSync("/tmp/examcoach-fixtures/map.png"),
+        buffer: fs.readFileSync(
+          join(tmpdir(), "examcoach-fixtures", "map.png"),
+        ),
       },
     },
   });
@@ -93,7 +97,13 @@ test("Oturumsuz API, görsel ve materyal erişimi; CSRF koruması", async ({
     storageState: { cookies: [], origins: [] },
   });
   for (const path of ["/api/statistics", "/api/questions", "/api/files/" + id])
-    expect((await anon.get((process.env.EXAMCOACH_TEST_URL ?? "http://127.0.0.1:5174") + path)).status()).toBe(401);
+    expect(
+      (
+        await anon.get(
+          (process.env.EXAMCOACH_TEST_URL ?? "http://127.0.0.1:5174") + path,
+        )
+      ).status(),
+    ).toBe(401);
   expect((await r.post("/api/questions", { data: {} })).status()).toBe(403);
   expect((await r.get("/api/files/" + id)).status()).toBe(200);
   await anon.dispose();
@@ -130,7 +140,9 @@ test("Soru ekleme doğrulaması, mükerrer engeli ve görsel tür kontrolü", as
       file: {
         name: "map.png",
         mimeType: "image/png",
-        buffer: fs.readFileSync("/tmp/examcoach-fixtures/map.png"),
+        buffer: fs.readFileSync(
+          join(tmpdir(), "examcoach-fixtures", "map.png"),
+        ),
       },
     },
   });
@@ -144,7 +156,7 @@ test("Soru ekleme doğrulaması, mükerrer engeli ve görsel tür kontrolü", as
   );
   expect(q.shuffle).toBe(false);
 });
-test("Yanlış tekrar merkezine düşer; doğru Bildim yapar; aralık sıfırlanır; geçmiş korunur", async ({
+test("Yanlış soru doğru cevaptan sonra Bilemedim kalır; yalnız elle Bildim olur", async ({
   request: r,
 }) => {
   const { q } = await create(r);
@@ -167,6 +179,14 @@ test("Yanlış tekrar merkezine düşer; doğru Bildim yapar; aralık sıfırlan
   ).json();
   expect(exclude.question?.id).not.toBe(review.question.id);
   await post(r, "/review/" + q.id + "/answer", { optionId: correct });
+  expect((await (await r.get("/api/questions/" + q.id)).json()).status).toBe(
+    "Bilemedim",
+  );
+  await post(r, "/questions/bulk", {
+    ids: [q.id],
+    action: "status",
+    status: "Bildim",
+  });
   expect((await (await r.get("/api/questions/" + q.id)).json()).status).toBe(
     "Bildim",
   );
@@ -291,7 +311,9 @@ test("Excel/ZIP ön izleme kaydetmez; hatalı ve tekrar satırlar ayrılır; ona
       file: {
         name: "questions.zip",
         mimeType: "application/zip",
-        buffer: fs.readFileSync("/tmp/examcoach-fixtures/questions.zip"),
+        buffer: fs.readFileSync(
+          join(tmpdir(), "examcoach-fixtures", "questions.zip"),
+        ),
       },
     },
   });

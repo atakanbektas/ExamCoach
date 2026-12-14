@@ -188,8 +188,10 @@ public class StudyNote
 public class StudyMaterial
 {
     public int Id { get; set; }
-    public int TopicId { get; set; }
-    public Topic Topic { get; set; } = null!;
+    public int? TopicId { get; set; }
+    public Topic? Topic { get; set; }
+    public int SubjectId { get; set; }
+    public Subject Subject { get; set; } = null!;
     public Guid StoredFileId { get; set; }
     public StoredFile StoredFile { get; set; } = null!;
     public string Title { get; set; } = "";
@@ -336,3 +338,6 @@ public record TopicInput(
 );
 
 public record SubjectInput(string Name, bool Active, int QuestionGoal);
+
+public record MaterialInput(Guid StoredFileId, string Title);
+public record MaterialTitleInput(string Title);

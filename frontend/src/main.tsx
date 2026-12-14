@@ -51,6 +51,7 @@ import { Statistics } from "./pages/Statistics";
 import { Subjects } from "./pages/Subjects";
 import { TestPlayer } from "./pages/TestPlayer";
 import { Tests } from "./pages/Tests";
+import { SubjectMaterials } from "./pages/SubjectMaterials";
 import { TopicPage } from "./pages/TopicPage";
 import { Videos } from "./pages/Videos";
 import "./style.css";
@@ -287,6 +288,10 @@ function App() {
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/dersler" element={<Subjects />} />
+                  <Route
+                    path="/dersler/:id/pdfler"
+                    element={<SubjectMaterials />}
+                  />
                   <Route path="/dersler/:id" element={<TopicPage />} />
                   <Route path="/videolar" element={<Videos />} />
                   <Route path="/sorular" element={<QuestionBank />} />

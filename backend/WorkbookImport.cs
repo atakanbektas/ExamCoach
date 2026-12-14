@@ -101,24 +101,6 @@ public static class WorkbookImport
                     db.Topics.Add(topic);
                     await db.SaveChangesAsync();
                 }
-                foreach (
-                    var sub in Text(sheet.Cell(r, 2))
-                        .Split(
-                            ',',
-                            StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
-                        )
-                )
-                    if (
-                        !await db.Topics.AnyAsync(x => x.ParentTopicId == topic.Id && x.Name == sub)
-                    )
-                        db.Topics.Add(
-                            new()
-                            {
-                                SubjectId = subject.Id,
-                                ParentTopicId = topic.Id,
-                                Name = sub,
-                            }
-                        );
                 var note = Text(sheet.Cell(r, subject.Name == "Güncel bilgiler" ? 6 : 10));
                 if (
                     !string.IsNullOrWhiteSpace(note)

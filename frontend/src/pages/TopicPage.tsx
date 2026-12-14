@@ -6,7 +6,6 @@ import {
 import {
   Box,
   Button,
-  Chip,
   IconButton,
   Paper,
   Stack,
@@ -21,12 +20,11 @@ import { Load, PageTitle, Stat, useApp, useLoad } from "../components/common";
 
 export function TopicPage() {
   const { id } = useParams();
-  const { catalog, refresh, notify } = useApp();
+  const { catalog, notify } = useApp();
   const t = catalog.topics.find((x) => x.id === Number(id));
   const { data, reload, error } = useLoad("/topics/" + id + "/notes");
   const { data: stats } = useLoad("/statistics");
-  const [note, setNote] = useState(""),
-    [sub, setSub] = useState("");
+  const [note, setNote] = useState("");
   if (!t || !data) return <Load error={error} />;
   const stat = stats?.topics.find((x: any) => x.id === t.id);
   return (
@@ -67,48 +65,6 @@ export function TopicPage() {
           />
         </Box>
       )}
-      <Paper sx={{ p: 3, mb: 3 }}>
-        <Typography variant="h6">Alt konular</Typography>
-        <Stack direction="row" gap={1} flexWrap="wrap" my={2}>
-          {catalog.topics
-            .filter((x) => x.parentTopicId === t.id)
-            .map((x) => (
-              <Chip
-                key={x.id}
-                label={x.name}
-                component={Link}
-                to={"/dersler/" + x.id}
-                clickable
-              />
-            ))}
-        </Stack>
-        <Stack direction="row" gap={1}>
-          <TextField
-            label="Yeni alt konu"
-            value={sub}
-            onChange={(e) => setSub(e.target.value)}
-          />
-          <Button
-            onClick={async () => {
-              try {
-                await api("/topics", {
-                  subjectId: t.subjectId,
-                  parentTopicId: t.id,
-                  name: sub,
-                  description: "",
-                  active: true,
-                });
-                setSub("");
-                await refresh();
-              } catch (e) {
-                notify((e as Error).message);
-              }
-            }}
-          >
-            Ekle
-          </Button>
-        </Stack>
-      </Paper>
       <Box className="grid two">
         <Paper sx={{ p: 3 }}>
           <Typography variant="h6" mb={2}>

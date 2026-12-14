@@ -313,16 +313,21 @@ namespace ExamCoach.Api.Migrations
                     b.Property<Guid>("StoredFileId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<int>("TopicId")
+                    b.Property<int?>("TopicId")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
                     b.HasIndex("StoredFileId");
+
+                    b.HasIndex("SubjectId");
 
                     b.HasIndex("TopicId");
 
@@ -741,13 +746,20 @@ namespace ExamCoach.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("ExamCoach.Topic", "Topic")
+                    b.HasOne("ExamCoach.Subject", "Subject")
                         .WithMany()
-                        .HasForeignKey("TopicId")
+                        .HasForeignKey("SubjectId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("ExamCoach.Topic", "Topic")
+                        .WithMany()
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("StoredFile");
+
+                    b.Navigation("Subject");
 
                     b.Navigation("Topic");
                 });

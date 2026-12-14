@@ -64,7 +64,7 @@ export function ReviewCard({
       </Stack>
       <Typography variant="body2" color="text.secondary" mb={3}>
         {kind === "wrong"
-          ? "Her yanlış, yeni bir öğrenme fırsatı."
+          ? "Doğru cevaplasan da bu soru burada kalır. Hazır olduğunda Bildim olarak işaretle."
           : "Bilgilerini doğru zamanda tazele."}
       </Typography>
       {error && <Alert severity="error">{error}</Alert>}
@@ -99,13 +99,42 @@ export function ReviewCard({
             }}
           />
           {revealed && (
-            <Button
-              sx={{ mt: 2 }}
-              endIcon={<ArrowForward />}
-              onClick={() => next(q.id)}
-            >
-              Sonraki soru
-            </Button>
+            <Stack direction="row" gap={1} flexWrap="wrap" mt={2}>
+              {q.status === "Bilemedim" && (
+                <Button
+                  variant="outlined"
+                  color="success"
+                  disabled={busy}
+                  startIcon={<CheckCircleOutline />}
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      await api("/questions/bulk", {
+                        ids: [q.id],
+                        action: "status",
+                        status: "Bildim",
+                      });
+                      setQ({ ...q, status: "Bildim" });
+                      onChange?.();
+                    } catch (e) {
+                      setError((e as Error).message);
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Bildim olarak işaretle
+                </Button>
+              )}
+              {q.status === "Bildim" && <Chip color="success" label="Bildim" />}
+              <Button
+                endIcon={<ArrowForward />}
+                disabled={busy}
+                onClick={() => next(q.id)}
+              >
+                Sonraki soru
+              </Button>
+            </Stack>
           )}
         </>
       ) : (

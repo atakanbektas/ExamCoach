@@ -46,7 +46,7 @@ public static class Study
 
     public static async Task<string?> Validate(AppDb db, QuestionInput q)
     {
-        if (!await db.Topics.AnyAsync(x => x.Id == q.TopicId))
+        if (!await db.Topics.AnyAsync(x => x.Id == q.TopicId && x.ParentTopicId == null))
             return "Konu bulunamadı.";
         if (q.Type is not ("Metin" or "Gorsel"))
             return "Geçersiz soru tipi.";
@@ -115,7 +115,10 @@ public static class Study
         if (optionId.HasValue && !q.Options.Any(x => x.Id == optionId))
             throw new ArgumentException("Seçenek bu soruya ait değil.");
         bool correct = q.Options.Any(x => x.Id == optionId && x.IsCorrect);
-        q.Status = correct ? "Bildim" : "Bilemedim";
+        if (!correct)
+            q.Status = "Bilemedim";
+        else if (q.Status != "Bilemedim")
+            q.Status = "Bildim";
         db.QuestionAttempts.Add(
             new()
             {

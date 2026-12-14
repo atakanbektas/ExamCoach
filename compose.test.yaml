@@ -1,0 +1,19 @@
+# Use with: docker compose -p examcoach-test -f compose.yaml -f compose.test.yaml
+# Separate project volumes keep automated tests away from personal data.
+name: examcoach-test
+services:
+  db:
+    environment:
+      POSTGRES_DB: examcoach_test
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U examcoach -d examcoach_test']
+  api:
+    image: examcoach-api
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__Default: Host=db;Database=examcoach_test;Username=examcoach;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      InitialPassword: '1234'
+  frontend:
+    image: examcoach-frontend
+    ports: !override
+      - '127.0.0.1:8082:80'

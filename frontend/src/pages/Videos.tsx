@@ -242,9 +242,9 @@ export function Videos() {
                 </Typography>
               </Box>
               {isOpen && (
-                <Box className="video-list">
+                <Box className="video-grid">
                   {g.videos.map((v) => (
-                    <VideoRow
+                    <VideoTile
                       key={v.id}
                       v={v}
                       highlight={v.id === resume?.id}
@@ -431,5 +431,104 @@ function VideoRow({
         )}
       </Stack>
     </Box>
+  );
+}
+
+function VideoTile({
+  v,
+  highlight,
+  onEdit,
+  onWatched,
+}: {
+  v: any;
+  highlight?: boolean;
+  onEdit: (v: any) => void;
+  onWatched: (v: any) => void;
+}) {
+  return (
+    <Paper
+      className="video-tile"
+      variant="outlined"
+      sx={{
+        borderColor: highlight
+          ? "primary.main"
+          : v.status === "İzlendi"
+            ? "success.main"
+            : "divider",
+        bgcolor: highlight ? "action.selected" : "background.paper",
+      }}
+    >
+      <Stack direction="row" justifyContent="space-between" alignItems="center">
+        <Typography fontWeight={800} color="primary" variant="h6">
+          {v.sequence}
+        </Typography>
+        <Chip
+          size="small"
+          label={v.status}
+          color={
+            v.status === "İzlendi"
+              ? "success"
+              : v.status === "İzleniyor"
+                ? "info"
+                : v.status === "Tekrar izlenecek"
+                  ? "warning"
+                  : "default"
+          }
+          sx={{ fontSize: 11 }}
+        />
+      </Stack>
+      <Tooltip title={v.title}>
+        <Typography className="video-title" fontWeight={600} variant="body2">
+          {v.title}
+        </Typography>
+      </Tooltip>
+      <Typography variant="caption" color="text.secondary">
+        {n(v.watchedMinutes, 1)} / {n(v.durationMinutes, 1)} dk.
+      </Typography>
+      <LinearProgress
+        variant="determinate"
+        value={Math.min(100, (v.watchedMinutes / v.durationMinutes) * 100)}
+        sx={{ borderRadius: 2 }}
+      />
+      <Stack direction="row" justifyContent="space-between" mt="auto">
+        <Tooltip
+          title={v.linkType === "Arama" ? "YouTube’da ara" : "Videoyu aç"}
+        >
+          <IconButton
+            size="small"
+            href={v.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Videoyu aç"
+          >
+            <PlayCircleOutline />
+          </IconButton>
+        </Tooltip>
+        <Tooltip title="İzleme kaydı ve notlar">
+          <IconButton
+            size="small"
+            aria-label="İzleme kaydını düzenle"
+            onClick={() => onEdit(v)}
+          >
+            <EditOutlined />
+          </IconButton>
+        </Tooltip>
+        <Tooltip
+          title={v.status === "İzlendi" ? "Tamamlandı" : "İzlendi işaretle"}
+        >
+          <span>
+            <IconButton
+              size="small"
+              color="success"
+              aria-label="İzlendi işaretle"
+              disabled={v.status === "İzlendi"}
+              onClick={() => onWatched(v)}
+            >
+              <CheckCircleOutline />
+            </IconButton>
+          </span>
+        </Tooltip>
+      </Stack>
+    </Paper>
   );
 }

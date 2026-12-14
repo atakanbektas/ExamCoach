@@ -9,7 +9,6 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
-  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -54,7 +53,7 @@ export function Subjects() {
     <>
       <PageTitle
         title="Derslerim"
-        sub="Ders, konu ve alt konuların; tek bir düzen içinde."
+        sub="Derslerin, konuların ve PDF notların tek bir yerde."
         action={
           <Button
             variant="contained"
@@ -79,7 +78,10 @@ export function Subjects() {
                 Hedef: {n(sub.questionGoal)} soru
               </Typography>
             </Box>
-            <Stack direction="row">
+            <Stack direction="row" flexWrap="wrap">
+              <Button component={Link} to={"/dersler/" + sub.id + "/pdfler"}>
+                PDF notları
+              </Button>
               <IconButton
                 aria-label={sub.name + " düzenle"}
                 onClick={() => setEdit(sub)}
@@ -196,38 +198,13 @@ export function Subjects() {
                     }
                   />
                   <TextField
-                    label="Açıklama / alt başlıklar"
+                    label="Açıklama"
                     multiline
                     value={topic.description}
                     onChange={(e) =>
                       setTopic({ ...topic, description: e.target.value })
                     }
                   />
-                  <TextField
-                    select
-                    label="Üst konu"
-                    value={topic.parentTopicId ?? ""}
-                    onChange={(e) =>
-                      setTopic({
-                        ...topic,
-                        parentTopicId: e.target.value
-                          ? Number(e.target.value)
-                          : null,
-                      })
-                    }
-                  >
-                    <MenuItem value="">Ana konu</MenuItem>
-                    {catalog.topics
-                      .filter(
-                        (t) =>
-                          t.subjectId === topic.subjectId && t.id !== topic.id,
-                      )
-                      .map((t) => (
-                        <MenuItem key={t.id} value={t.id}>
-                          {t.name}
-                        </MenuItem>
-                      ))}
-                  </TextField>
                   <FormControlLabel
                     control={
                       <Switch

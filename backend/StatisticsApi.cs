@@ -9,7 +9,7 @@ public static class StatisticsApi
         api.MapGet("/statistics", async (AppDb db) =>
         {
             var subjects = await db.Subjects.ToListAsync();
-            var topics = await db.Topics.ToListAsync();
+            var topics = await db.Topics.Where(x => x.ParentTopicId == null).ToListAsync();
             var videos = await db
                 .Videos.Include(x => x.Topic)
                 .Include(x => x.Teacher)

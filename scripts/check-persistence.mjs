@@ -1,3 +1,5 @@
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 // Run `before`, restart the test API, then run `after`. Uses test database only.
 import fs from 'node:fs';
 import {createHash} from 'node:crypto';
@@ -6,7 +8,7 @@ const login=await fetch(base+'/auth/login',{method:'POST',headers:{'Content-Type
 if(!login.ok)throw Error('Test login failed');
 const cookie=login.headers.getSetCookie().map(x=>x.split(';')[0]).join('; ');
 async function req(path,body){const res=await fetch(base+path,{headers:{Cookie:cookie,'X-Requested-With':'KPSS2028','Content-Type':'application/json'},method:body?'POST':'GET',body:body?JSON.stringify(body):undefined});if(!res.ok)throw Error(path+': '+res.status);return res.json();}
-const file=process.env.EXAMCOACH_PERSISTENCE_FILE??'/tmp/examcoach-persistence.json';
+const file=process.env.EXAMCOACH_PERSISTENCE_FILE??join(tmpdir(),'examcoach-persistence.json');
 async function imageHash(id){const r=await fetch(base+'/files/'+id,{headers:{Cookie:cookie}});if(!r.ok)throw Error('Image not accessible: '+r.status);return createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex');}
 if(process.argv[2]==='before'){
  const cat=await req('/catalog');const q=await req('/questions',{topicId:cat.topics[0].id,text:'Persistence '+crypto.randomUUID(),explanation:'kalıcı',type:'Metin',shuffle:true,source:'test',difficulty:'',tags:'',options:['a','b','c','d','e'].map((text,i)=>({text,isCorrect:i===2})),images:[]});

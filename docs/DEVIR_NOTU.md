@@ -1,5 +1,15 @@
 # Claude için devir notu
 
+## Güncelleme: 11 Aralık 2026, Windows yerel kurulum
+
+- `a6238ce` üzerinden standart `compose.yaml` ve Microsoft .NET 10 imajlarıyla backend/frontend derlendi; Docker Desktop üzerinde uygulama 127.0.0.1:8080'de çalıştırıldı. Cloud compose veya `/workspace` yolları kullanılmadı.
+- Önceden yerel ExamCoach `.env`, container veya adlandırılmış veri volume'ü bulunmadı. Git dışında Development `.env` oluşturuldu; veritabanına kriptografik rastgele şifre, yeni geliştirme kullanıcısına `atakan / 1234` atandı.
+- Tarayıcı girişi ve sağlık kontrolü geçti. Kaynak Excel'in 402 videosu, 388,49 saat toplamı ve 222,62 dakika (%0,955042) izleme ilerlemesi doğrulandı. Kişisel Compose servisleri yeniden başlatıldığında video kayıtları ve rapor birebir korundu.
+- Ayrı `examcoach-test` Compose projesi, `examcoach_test` veritabanı ve ayrı DB/dosya volume'leri üzerinde 13/13 Playwright testi geçti; başarısız, atlanan veya kararsız test yok. Soru ekleme, test çözme, yanlış tekrar akışı, Excel aktarımı ve masaüstü/mobil UI kapsandı.
+- Ayrı test projesi yeniden başlatıldı; soru, yarım test, seçilen cevap, şık sırası, video ilerlemesi ve görsel SHA-256 değerleri korundu. Kişisel veritabanında otomatik test çalıştırılmadı.
+- Testlerde sabit `/tmp` yolları işletim sistemi geçici klasörüne dönüştürüldü; Windows Python seçimi düzeltildi. Tekrarlanabilir ayrı test ortamı için `compose.test.yaml` ve PowerShell talimatları eklendi.
+- Cloud veritabanının yedeği yerel klasörde bulunmadığından Cloud'daki Excel dışı kişisel kayıtların taşındığı doğrulanmadı. Yerel başlangıç verileri depodaki Excel'den gelir. Veri volume'leri silinmedi; GitHub'a gönderim ve canlı domain yayını yapılmadı.
+
 10 Aralık 2026. Kullanıcı mevcut geliştirmeyi GitHub üzerinden başka bir asistana devretmek istedi. Bu commit, çalışan geliştirme sürümünün ve henüz tamamlanmamış doğrulamaların teslimidir; üretime hazır olduğuna dair nihai onay değildir.
 
 ## Güncelleme: 11 Aralık 2026, Docker ve geri yükleme doğrulaması (Codex)

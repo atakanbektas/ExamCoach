@@ -53,22 +53,6 @@ export function TopicSelect({
             </MenuItem>
           ))}
       </TextField>
-      <TextField
-        select
-        fullWidth
-        label="Alt konu (isteğe bağlı)"
-        value={selected?.parentTopicId ? topic : ""}
-        onChange={(e) => setTopic(e.target.value || String(root))}
-      >
-        <MenuItem value="">Yok</MenuItem>
-        {catalog.topics
-          .filter((t) => t.parentTopicId === +root)
-          .map((t) => (
-            <MenuItem key={t.id} value={t.id}>
-              {t.name}
-            </MenuItem>
-          ))}
-      </TextField>
     </>
   );
 }

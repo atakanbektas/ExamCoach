@@ -91,6 +91,36 @@ Bu komut sunucuları kendisi başlatmaz; README'deki test API/Vite komutları ö
 
 ## Doğrulama sınırı
 
+### Windows'ta ayrı Docker test ortamı
+
+Önce standart `docker compose -f compose.yaml up -d --build` ile uygulama
+imajlarını oluşturun. Aşağıdaki ek dosya ayrı `examcoach-test` projesi,
+`examcoach_test` veritabanı ve ayrı volume'ler kullanır; kişisel uygulama
+8080'de kalırken test uygulaması 8082'de çalışır.
+
+```powershell
+docker compose -p examcoach-test -f compose.yaml -f compose.test.yaml up -d --no-build
+python -m pip install openpyxl Pillow
+npm --prefix frontend ci
+Push-Location frontend
+npx playwright install chromium
+$env:EXAMCOACH_TEST_URL = 'http://127.0.0.1:8082'
+npm run test:e2e
+Pop-Location
+node scripts/check-persistence.mjs before
+docker compose -p examcoach-test -f compose.yaml -f compose.test.yaml restart
+# http://127.0.0.1:8082/api/health yeniden hazır olduktan sonra:
+node scripts/check-persistence.mjs after
+docker compose -p examcoach-test -f compose.yaml -f compose.test.yaml stop
+Remove-Item Env:EXAMCOACH_TEST_URL
+```
+
+Test dosyaları işletim sisteminin geçici klasöründe tutulur. Windows'ta
+`python`, diğer sistemlerde `python3` kullanılır; `PYTHON` ortam değişkeniyle
+yorumlayıcı yolu seçilebilir. Bu test komutlarını kişisel 8080 adresine
+yönlendirmeyin. Test volume'leri de silinmez; Excel mükerrerlik testinin ilk
+koşusu boş test veritabanı bekler.
+
 Bu sürüm için yerel .NET/React derlemeleri ve ayrı PostgreSQL üzerindeki otomatik test sonuçları `docs/DEVIR_NOTU.md` dosyasında belirtilir. Standart Microsoft registry imaj yoluyla Docker Compose bu Cloud ortamında doğrulanmadı: önceki denemelerde Microsoft imaj indirme adresi ağ politikasına, npm indirmeleri Cloud proxy CA güvenine takıldı. Bunlar kendi bilgisayarınızdaki Docker kurulumunda da aynı hatanın olacağını göstermez. TLS doğrulamasını kapatmayın. Canlı yayın ve tam yedek/geri yükleme tatbikatı ayrı işlerdir.
 
 

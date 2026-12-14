@@ -27,7 +27,6 @@ public static class QuestionExcel
     [
         "Ders",
         "Konu",
-        "AltKonu",
         "Soru",
         "DogruCevap",
         "YanlisCevap1",
@@ -75,7 +74,6 @@ public static class QuestionExcel
                 [
                     "Tarih",
                     "İslamiyet öncesi Türk tarihi",
-                    "",
                     "İlk Türk alfabesini kullanan devlet hangisidir?",
                     "Göktürkler",
                     "Uygurlar",
@@ -93,7 +91,6 @@ public static class QuestionExcel
                 [
                     "Coğrafya",
                     "Coğrafi konum",
-                    "",
                     "Görseldeki soruyu cevaplayın.",
                     "",
                     "",
@@ -179,8 +176,9 @@ public static class QuestionExcel
             var sheet = workbook.Worksheet(1);
             if ((sheet.LastRowUsed()?.RowNumber() ?? 0) > 5001)
                 throw new ArgumentException("Bir aktarım en fazla 5000 soru içerebilir.");
+            bool legacy = sheet.Cell(1, 3).GetString() == "AltKonu";
             for (int c = 0; c < Headers.Length; c++)
-                if (sheet.Cell(1, c + 1).GetString() != Headers[c])
+                if (sheet.Cell(1, c + 1 + (legacy && c >= 2 ? 1 : 0)).GetString() != Headers[c])
                     throw new ArgumentException(
                         "Sütunlar şablonla eşleşmiyor. Güncel şablonu indirin."
                     );
@@ -189,7 +187,7 @@ public static class QuestionExcel
             var rows = new List<ImportRow>();
             for (int r = 2; r <= sheet.LastRowUsed()!.RowNumber(); r++)
             {
-                string V(int c) => sheet.Cell(r, c).GetString().Trim();
+                string V(int c) => c == 3 ? "" : sheet.Cell(r, c - (!legacy && c > 3 ? 1 : 0)).GetString().Trim();
                 if (Enumerable.Range(1, 16).All(c => string.IsNullOrEmpty(V(c))))
                     continue;
                 string? error = null;
@@ -198,13 +196,9 @@ public static class QuestionExcel
                 var root = topics.FirstOrDefault(t =>
                     t.Subject.Name == V(1) && t.ParentTopicId == null && t.Name == V(2)
                 );
-                var topic = string.IsNullOrEmpty(V(3))
-                    ? root
-                    : topics.FirstOrDefault(t =>
-                        t.ParentTopicId == root?.Id && t.Name == V(3) && t.Subject.Name == V(1)
-                    );
+                var topic = root;
                 if (topic == null)
-                    error = $"Tanınmayan ders/konu: {V(1)} / {V(2)} / {V(3)}";
+                    error = $"Tanınmayan ders/konu: {V(1)} / {V(2)}";
                 var type = V(15);
                 if (type is not ("Metin" or "Gorsel"))
                     error = "SoruTipi Metin veya Gorsel olmalı.";
@@ -342,8 +336,7 @@ public static class QuestionExcel
                 string[] row =
                 [
                     q.Topic.Subject.Name,
-                    q.Topic.ParentTopic?.Name ?? q.Topic.Name,
-                    q.Topic.ParentTopic == null ? "" : q.Topic.Name,
+                    q.Topic.Name,
                     q.Text,
                     correct.Text,
                     wrong[0].Text,

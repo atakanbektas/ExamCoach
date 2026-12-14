@@ -1,3 +1,5 @@
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, expect } from "@playwright/test";
 import fs from "node:fs";
 test("Ana ekran ve tüm menüler gerçek verilerle açılır", async ({ page }) => {
@@ -34,7 +36,9 @@ test("Mobil görselli soru okunur, taşmaz ve büyütülür; menü açılır", a
       file: {
         name: "map.png",
         mimeType: "image/png",
-        buffer: fs.readFileSync("/tmp/examcoach-fixtures/map.png"),
+        buffer: fs.readFileSync(
+          join(tmpdir(), "examcoach-fixtures", "map.png"),
+        ),
       },
     },
   });
@@ -121,11 +125,58 @@ test("Videolar hocaya göre gruplanır; kaldığın yer kartı ve grup aç/kapa 
   const heads = page.locator(".group-head");
   await expect(heads).toHaveCount(6);
   const closed = page.locator('.group-head[aria-expanded="false"]').first();
-  const before = await page.locator(".video-row").count();
+  const before = await page.locator(".video-tile").count();
   await closed.click();
   await expect
-    .poll(() => page.locator(".video-row").count())
+    .poll(() => page.locator(".video-tile").count())
     .toBeGreaterThan(before);
   await page.getByLabel("Video ara").fill("Giriş");
   await expect(page.getByText("Kaldığın yer")).toHaveCount(0);
+});
+
+test("Alt konu kaldırıldı, ders PDF alanı ve kompakt video kartları açılır", async ({
+  page,
+}) => {
+  await page.goto("/soru-ekle");
+  await expect(page.getByRole("combobox", { name: /Alt konu/ })).toHaveCount(0);
+  await page.goto("/dersler");
+  await page
+    .getByRole("link", { name: "PDF notları", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("heading", { name: /PDF notları/ }),
+  ).toBeVisible();
+  const title = "Ders PDF " + crypto.randomUUID() + ".pdf";
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({
+      name: title,
+      mimeType: "application/pdf",
+      buffer: fs.readFileSync(
+        join(tmpdir(), "examcoach-fixtures", "lesson.pdf"),
+      ),
+    });
+  await expect(page.getByText(title, { exact: true })).toBeVisible();
+  await page
+    .getByRole("button", { name: title + " adını düzenle", exact: true })
+    .click();
+  await page.getByLabel("PDF başlığı").fill(title + " yeni");
+  await page.getByRole("button", { name: "Kaydet", exact: true }).click();
+  await expect(page.getByText(title + " yeni", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText(title + " yeni", { exact: true })).toBeVisible();
+  await page.goto("/videolar");
+  const tiles = page.locator(".video-grid .video-tile");
+  await expect(tiles.first()).toBeVisible();
+  const a = await tiles.nth(0).boundingBox(),
+    b = await tiles.nth(1).boundingBox();
+  expect(a && b && Math.abs(a.y - b.y) < 2 && b.x > a.x).toBeTruthy();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(tiles.first()).toBeVisible();
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  ).toBeTruthy();
 });
