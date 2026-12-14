@@ -183,6 +183,8 @@ public static class TestApi
     static object Snapshot(TestSessionQuestion x, bool reveal)
     {
         var node = JsonNode.Parse(x.Snapshot)!.AsObject();
+        // Favorite status is mutable during a test, unlike the question snapshot.
+        node["favorite"] = x.Question.Favorite;
         var options = node["options"]!.AsArray();
         var ordered = new JsonArray();
         foreach (var id in x.OptionOrder)

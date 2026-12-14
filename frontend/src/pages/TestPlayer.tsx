@@ -147,6 +147,11 @@ export function TestPlayer() {
               <IconButton
                 aria-label={q.favorite ? "Favorilerden çıkar" : "Favoriye ekle"}
                 onClick={async () => {
+                  if (
+                    q.favorite &&
+                    !confirm("Bu soruyu favorilerinden çıkarmak istiyor musun?")
+                  )
+                    return;
                   try {
                     await api("/questions/bulk", {
                       ids: [q.id],
