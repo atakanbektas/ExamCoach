@@ -490,7 +490,7 @@ export function QuestionBank() {
                           onClick={() => bulk("favorite", undefined, [q.id])}
                         >
                           {q.favorite ? (
-                            <Star color="warning" />
+                            <Star sx={{ color: "#111" }} />
                           ) : (
                             <StarBorder />
                           )}

@@ -145,16 +145,21 @@ export function TestPlayer() {
             </Typography>
             <Stack direction="row">
               <IconButton
-                aria-label="Favoriye ekle"
+                aria-label={q.favorite ? "Favorilerden çıkar" : "Favoriye ekle"}
                 onClick={async () => {
-                  await api("/questions/bulk", {
-                    ids: [q.id],
-                    action: "favorite",
-                  });
-                  notify("Favori durumu güncellendi.");
+                  try {
+                    await api("/questions/bulk", {
+                      ids: [q.id],
+                      action: "favorite",
+                    });
+                    setData(await api("/tests/" + id));
+                    notify("Favori durumu güncellendi.");
+                  } catch (e) {
+                    notify((e as Error).message);
+                  }
                 }}
               >
-                {q.favorite ? <Star color="warning" /> : <StarBorder />}
+                {q.favorite ? <Star sx={{ color: "#111" }} /> : <StarBorder />}
               </IconButton>
               <IconButton
                 aria-label="Soruyu düzenle"
