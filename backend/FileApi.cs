@@ -92,5 +92,18 @@ public static class FileApi
                 enableRangeProcessing: true
             );
         });
+        api.MapGet("/files/{id:guid}/preview", async (Guid id, HttpResponse response, AppDb db) =>
+        {
+            var f = await db.StoredFiles.FindAsync(id);
+            if (f == null || f.ContentType != "application/pdf")
+                return Results.NotFound();
+            response.Headers.ContentDisposition = "inline";
+            response.Headers.CacheControl = "private, no-store";
+            return Results.File(
+                Path.Combine(storage, f.Path),
+                f.ContentType,
+                enableRangeProcessing: true
+            );
+        });
     }
 }

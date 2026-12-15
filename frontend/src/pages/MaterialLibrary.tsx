@@ -1,7 +1,9 @@
 import {
   ChevronRight,
+  Close,
   CreateNewFolderOutlined,
   DeleteOutline,
+  DownloadOutlined,
   DriveFileMoveOutlined,
   EditOutlined,
   FolderOutlined,
@@ -18,6 +20,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  DialogContentText,
   IconButton,
   LinearProgress,
   MenuItem,
@@ -77,6 +80,7 @@ export function MaterialLibrary() {
   const [formSubjectId, setFormSubjectId] = useState<number | "">("");
   const [formTopicId, setFormTopicId] = useState<number | "">("");
   const [moveMaterial, setMoveMaterial] = useState<Material | null>(null);
+  const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
   const [moveTo, setMoveTo] = useState<number | "">("");
   const [renameMaterial, setRenameMaterial] = useState<Material | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<
@@ -501,8 +505,8 @@ export function MaterialLibrary() {
                   <Typography variant="caption" color="text.secondary" display="block" mt={1}>
                     {n(material.size / 1024 / 1024, 2)} MB
                   </Typography>
-                  <Button href={`/api/files/${material.fileId}`} target="_blank" rel="noopener noreferrer" endIcon={<OpenInNew />} sx={{ mt: 0.5 }}>
-                    PDF aç
+                  <Button onClick={() => setPreviewMaterial(material)} endIcon={<OpenInNew />} sx={{ mt: 0.5 }}>
+                    Önizle
                   </Button>
                 </Paper>
               ))}
@@ -556,6 +560,45 @@ export function MaterialLibrary() {
           <Button onClick={() => setMoveMaterial(null)}>Vazgeç</Button>
           <Button variant="contained" onClick={() => void saveMove()}>Taşı</Button>
         </DialogActions>
+      </Dialog>
+
+      <Dialog
+        open={!!previewMaterial}
+        onClose={() => setPreviewMaterial(null)}
+        fullWidth
+        maxWidth="lg"
+        PaperProps={{ sx: { height: "92vh" } }}
+      >
+        <DialogTitle sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+          <Box sx={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+            {previewMaterial?.title ?? "PDF önizleme"}
+          </Box>
+          {previewMaterial && (
+            <Button
+              component="a"
+              href={`/api/files/${previewMaterial.fileId}`}
+              download
+              startIcon={<DownloadOutlined />}
+            >
+              PDF indir
+            </Button>
+          )}
+          <IconButton aria-label="Önizlemeyi kapat" onClick={() => setPreviewMaterial(null)}>
+            <Close />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent sx={{ p: 0, overflow: "hidden" }}>
+          {previewMaterial ? (
+            <Box
+              component="iframe"
+              title={previewMaterial.title}
+              src={`/api/files/${previewMaterial.fileId}/preview`}
+              sx={{ display: "block", width: "100%", height: "100%", border: 0 }}
+            />
+          ) : (
+            <DialogContentText>PDF seçilmedi.</DialogContentText>
+          )}
+        </DialogContent>
       </Dialog>
 
       <ActionDialog
