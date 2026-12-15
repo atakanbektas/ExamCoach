@@ -4,6 +4,7 @@ import {
   Close,
   DarkModeOutlined,
   DashboardOutlined,
+  FolderOpenOutlined,
   LibraryBooksOutlined,
   LightModeOutlined,
   Logout,
@@ -39,8 +40,10 @@ import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
   Link,
+  Navigate,
   Route,
   Routes,
+  useParams,
   useLocation,
 } from "react-router-dom";
 import { api, date, type Catalog } from "./api";
@@ -55,7 +58,7 @@ import { Statistics } from "./pages/Statistics";
 import { Subjects } from "./pages/Subjects";
 import { TestPlayer } from "./pages/TestPlayer";
 import { Tests } from "./pages/Tests";
-import { SubjectMaterials } from "./pages/SubjectMaterials";
+import { MaterialLibrary } from "./pages/MaterialLibrary";
 import { TopicPage } from "./pages/TopicPage";
 import { Videos } from "./pages/Videos";
 import "./style.css";
@@ -63,6 +66,7 @@ import "./style.css";
 const nav = [
   ["/", "Ana Sayfa", DashboardOutlined],
   ["/dersler", "Derslerim", SchoolOutlined],
+  ["/materyaller", "PDF Kütüphanesi", FolderOpenOutlined],
   ["/videolar", "Eğitim Videoları", PlayCircleOutline],
   ["/testler", "Testler", QuizOutlined],
   ["/sorular", "Soru Bankası", LibraryBooksOutlined],
@@ -71,6 +75,11 @@ const nav = [
   ["/istatistikler", "İstatistikler", BarChartOutlined],
   ["/ayarlar", "Ayarlar", SettingsOutlined],
 ] as const;
+
+function LegacySubjectMaterialsRedirect() {
+  const { id } = useParams();
+  return <Navigate to={`/materyaller?subjectId=${id}`} replace />;
+}
 
 function App() {
   const [dark, setDark] = useState(localStorage.getItem("theme") === "dark");
@@ -434,9 +443,10 @@ function App() {
                 <Routes>
                   <Route path="/" element={<Dashboard />} />
                   <Route path="/dersler" element={<Subjects />} />
+                  <Route path="/materyaller" element={<MaterialLibrary />} />
                   <Route
                     path="/dersler/:id/pdfler"
-                    element={<SubjectMaterials />}
+                    element={<LegacySubjectMaterialsRedirect />}
                   />
                   <Route path="/dersler/:id" element={<TopicPage />} />
                   <Route path="/videolar" element={<Videos />} />

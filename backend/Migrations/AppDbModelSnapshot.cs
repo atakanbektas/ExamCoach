@@ -51,6 +51,38 @@ namespace ExamCoach.Api.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("ExamCoach.MaterialFolder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("ParentFolderId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("SubjectId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("TopicId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParentFolderId");
+
+                    b.HasIndex("TopicId");
+
+                    b.HasIndex("SubjectId", "ParentFolderId", "Name");
+
+                    b.ToTable("MaterialFolders");
+                });
+
             modelBuilder.Entity("ExamCoach.Question", b =>
                 {
                     b.Property<int>("Id")
@@ -310,6 +342,9 @@ namespace ExamCoach.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("FolderId")
+                        .HasColumnType("integer");
+
                     b.Property<Guid>("StoredFileId")
                         .HasColumnType("uuid");
 
@@ -324,6 +359,8 @@ namespace ExamCoach.Api.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("FolderId");
 
                     b.HasIndex("StoredFileId");
 
@@ -658,6 +695,31 @@ namespace ExamCoach.Api.Migrations
                     b.ToTable("WorkbookRecords");
                 });
 
+            modelBuilder.Entity("ExamCoach.MaterialFolder", b =>
+                {
+                    b.HasOne("ExamCoach.MaterialFolder", "ParentFolder")
+                        .WithMany()
+                        .HasForeignKey("ParentFolderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ExamCoach.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("ExamCoach.Topic", "Topic")
+                        .WithMany()
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ParentFolder");
+
+                    b.Navigation("Subject");
+
+                    b.Navigation("Topic");
+                });
+
             modelBuilder.Entity("ExamCoach.Question", b =>
                 {
                     b.HasOne("ExamCoach.Topic", "Topic")
@@ -740,6 +802,11 @@ namespace ExamCoach.Api.Migrations
 
             modelBuilder.Entity("ExamCoach.StudyMaterial", b =>
                 {
+                    b.HasOne("ExamCoach.MaterialFolder", "Folder")
+                        .WithMany()
+                        .HasForeignKey("FolderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("ExamCoach.StoredFile", "StoredFile")
                         .WithMany()
                         .HasForeignKey("StoredFileId")
@@ -756,6 +823,8 @@ namespace ExamCoach.Api.Migrations
                         .WithMany()
                         .HasForeignKey("TopicId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Folder");
 
                     b.Navigation("StoredFile");
 

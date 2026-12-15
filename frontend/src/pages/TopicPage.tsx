@@ -1,12 +1,6 @@
 import {
-  DeleteOutline,
-  OpenInNew,
-  UploadFileOutlined,
-} from "@mui/icons-material";
-import {
   Box,
   Button,
-  IconButton,
   Paper,
   Stack,
   TextField,
@@ -113,56 +107,12 @@ export function TopicPage() {
           <Typography variant="h6" mb={2}>
             PDF ders notları
           </Typography>
-          <Button
-            component="label"
-            variant="outlined"
-            startIcon={<UploadFileOutlined />}
-          >
-            PDF yükle
-            <input
-              type="file"
-              accept="application/pdf"
-              hidden
-              onChange={async (e) => {
-                const f = e.target.files?.[0];
-                if (!f) return;
-                try {
-                  const form = new FormData();
-                  form.append("file", f);
-                  form.append("kind", "material");
-                  const saved = await api("/files", form);
-                  await api("/topics/" + id + "/materials", {
-                    storedFileId: saved.id,
-                    title: f.name,
-                  });
-                  await reload();
-                } catch (e) {
-                  notify((e as Error).message, "error");
-                }
-                e.target.value = "";
-              }}
-            />
+          <Typography color="text.secondary" mb={2}>
+            Bu konunun PDF’lerini klasörleriyle birlikte PDF Kütüphanesi’nden yönetebilirsin.
+          </Typography>
+          <Button component={Link} to={`/materyaller?topicId=${id}`} variant="contained">
+            Bu konunun PDF’lerini aç
           </Button>
-          {data.materials.map((x: any) => (
-            <Stack key={x.id} direction="row" mt={2} alignItems="center">
-              <Button
-                href={"/api/files/" + x.fileId}
-                target="_blank"
-                endIcon={<OpenInNew />}
-              >
-                {x.title}
-              </Button>
-              <IconButton
-                aria-label="PDF kaydını kaldır"
-                onClick={async () => {
-                  await api("/materials/" + x.id, undefined, "DELETE");
-                  await reload();
-                }}
-              >
-                <DeleteOutline />
-              </IconButton>
-            </Stack>
-          ))}
         </Paper>
       </Box>
     </>

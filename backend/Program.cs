@@ -648,17 +648,166 @@ api.MapPost("/topics/{id:int}/materials", async (int id, StudyMaterial m, AppDb 
 api.MapGet("/subjects/{id:int}/materials", async (int id, AppDb db) =>
     await db.StudyMaterials.Where(x => x.SubjectId == id)
         .OrderByDescending(x => x.Id)
-        .Select(x => new { x.Id, x.Title, fileId = x.StoredFileId, x.TopicId,
+        .Select(x => new { x.Id, x.Title, fileId = x.StoredFileId, x.TopicId, x.FolderId,
             topic = x.Topic == null ? null : x.Topic.Name, size = x.StoredFile.Size })
         .ToListAsync()
 );
+api.MapGet("/materials", async (AppDb db) =>
+    await db.StudyMaterials
+        .OrderBy(x => x.Subject.Name)
+        .ThenBy(x => x.Title)
+        .Select(x => new
+        {
+            x.Id,
+            x.SubjectId,
+            subject = x.Subject.Name,
+            x.TopicId,
+            topic = x.Topic == null ? null : x.Topic.Name,
+            x.FolderId,
+            folder = x.Folder == null ? null : x.Folder.Name,
+            x.Title,
+            fileId = x.StoredFileId,
+            size = x.StoredFile.Size,
+        })
+        .ToListAsync()
+);
+api.MapGet("/materials/folders", async (AppDb db) =>
+    await db.MaterialFolders
+        .OrderBy(x => x.Subject.Name)
+        .ThenBy(x => x.Name)
+        .Select(x => new
+        {
+            x.Id,
+            x.SubjectId,
+            subject = x.Subject.Name,
+            x.TopicId,
+            topic = x.Topic == null ? null : x.Topic.Name,
+            x.ParentFolderId,
+            x.Name,
+            children = db.MaterialFolders.Count(y => y.ParentFolderId == x.Id),
+            pdfCount = db.StudyMaterials.Count(y => y.FolderId == x.Id),
+        })
+        .ToListAsync()
+);
+api.MapPost("/materials/folders", async (MaterialFolderInput input, AppDb db) =>
+{
+    var name = input.Name.Trim();
+    if (name.Length is < 1 or > 120 || !await db.Subjects.AnyAsync(x => x.Id == input.SubjectId))
+        return Results.BadRequest(new { error = "Klasör adı 1–120 karakter olmalı ve bir ders seçilmeli." });
+
+    var topicId = input.TopicId;
+    if (input.ParentFolderId.HasValue)
+    {
+        var parent = await db.MaterialFolders.SingleOrDefaultAsync(x => x.Id == input.ParentFolderId);
+        if (parent == null || parent.SubjectId != input.SubjectId
+            || input.TopicId.HasValue && input.TopicId != parent.TopicId)
+            return Results.BadRequest(new { error = "Üst klasör seçilen ders veya konuya ait değil." });
+        topicId = parent.TopicId;
+    }
+    if (topicId.HasValue && !await db.Topics.AnyAsync(x => x.Id == topicId && x.SubjectId == input.SubjectId && x.ParentTopicId == null))
+        return Results.BadRequest(new { error = "Konu seçilen derse ait değil." });
+    if (await db.MaterialFolders.AnyAsync(x => x.SubjectId == input.SubjectId
+        && x.ParentFolderId == input.ParentFolderId && x.Name.ToLower() == name.ToLower()))
+        return Results.BadRequest(new { error = "Bu konumda aynı isimli bir klasör var." });
+
+    var folder = new MaterialFolder
+    {
+        SubjectId = input.SubjectId,
+        TopicId = topicId,
+        ParentFolderId = input.ParentFolderId,
+        Name = name,
+    };
+    db.MaterialFolders.Add(folder);
+    await db.SaveChangesAsync();
+    return Results.Ok(new { folder.Id });
+});
+api.MapPut("/materials/folders/{id:int}", async (int id, MaterialFolderNameInput input, AppDb db) =>
+{
+    var folder = await db.MaterialFolders.FindAsync(id);
+    if (folder == null) return Results.NotFound();
+    var name = input.Name.Trim();
+    if (name.Length is < 1 or > 120)
+        return Results.BadRequest(new { error = "Klasör adı 1–120 karakter olmalı." });
+    if (await db.MaterialFolders.AnyAsync(x => x.Id != id && x.SubjectId == folder.SubjectId
+        && x.ParentFolderId == folder.ParentFolderId && x.Name.ToLower() == name.ToLower()))
+        return Results.BadRequest(new { error = "Bu konumda aynı isimli bir klasör var." });
+    folder.Name = name;
+    await db.SaveChangesAsync();
+    return Results.Ok();
+});
+api.MapDelete("/materials/folders/{id:int}", async (int id, AppDb db) =>
+{
+    var folder = await db.MaterialFolders.FindAsync(id);
+    if (folder == null) return Results.NotFound();
+    if (await db.MaterialFolders.AnyAsync(x => x.ParentFolderId == id)
+        || await db.StudyMaterials.AnyAsync(x => x.FolderId == id))
+        return Results.BadRequest(new { error = "Klasör boş değil. Önce içindeki PDF’leri ve alt klasörleri taşı veya kaldır." });
+    db.MaterialFolders.Remove(folder);
+    await db.SaveChangesAsync();
+    return Results.Ok();
+});
+api.MapPost("/materials", async (MaterialCreateInput input, AppDb db) =>
+{
+    if (string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 250
+        || !await db.Subjects.AnyAsync(x => x.Id == input.SubjectId)
+        || !await db.StoredFiles.AnyAsync(x => x.Id == input.StoredFileId && x.ContentType == "application/pdf"))
+        return Results.BadRequest(new { error = "Ders, PDF dosyası ve başlık gerekli." });
+
+    MaterialFolder? folder = null;
+    if (input.FolderId.HasValue)
+    {
+        folder = await db.MaterialFolders.FindAsync(input.FolderId.Value);
+        if (folder == null || folder.SubjectId != input.SubjectId
+            || input.TopicId.HasValue && input.TopicId != folder.TopicId)
+            return Results.BadRequest(new { error = "Klasör seçilen ders veya konuya ait değil." });
+    }
+    var topicId = folder?.TopicId ?? input.TopicId;
+    if (topicId.HasValue && !await db.Topics.AnyAsync(x => x.Id == topicId && x.SubjectId == input.SubjectId))
+        return Results.BadRequest(new { error = "Konu seçilen derse ait değil." });
+    var item = new StudyMaterial
+    {
+        SubjectId = input.SubjectId,
+        TopicId = topicId,
+        FolderId = input.FolderId,
+        StoredFileId = input.StoredFileId,
+        Title = input.Title.Trim(),
+    };
+    db.StudyMaterials.Add(item);
+    await db.SaveChangesAsync();
+    return Results.Ok(new { item.Id });
+});
+api.MapPut("/materials/{id:int}/folder", async (int id, MaterialMoveInput input, AppDb db) =>
+{
+    var item = await db.StudyMaterials.FindAsync(id);
+    if (item == null) return Results.NotFound();
+    if (input.FolderId.HasValue)
+    {
+        var folder = await db.MaterialFolders.FindAsync(input.FolderId.Value);
+        if (folder == null || folder.SubjectId != item.SubjectId)
+            return Results.BadRequest(new { error = "PDF yalnızca aynı dersteki klasöre taşınabilir." });
+        item.FolderId = folder.Id;
+        item.TopicId = folder.TopicId;
+    }
+    else
+    {
+        item.FolderId = null;
+    }
+    await db.SaveChangesAsync();
+    return Results.Ok();
+});
 api.MapPost("/subjects/{id:int}/materials", async (int id, MaterialInput input, AppDb db) =>
 {
     if (!await db.Subjects.AnyAsync(x => x.Id == id)
         || string.IsNullOrWhiteSpace(input.Title) || input.Title.Length > 250
         || !await db.StoredFiles.AnyAsync(x => x.Id == input.StoredFileId && x.ContentType == "application/pdf"))
         return Results.BadRequest(new { error = "Ders, PDF dosyası ve başlık gerekli." });
-    var item = new StudyMaterial { SubjectId = id, StoredFileId = input.StoredFileId, Title = input.Title.Trim() };
+    var folder = input.FolderId.HasValue ? await db.MaterialFolders.FindAsync(input.FolderId.Value) : null;
+    if (input.FolderId.HasValue && (folder == null || folder.SubjectId != id))
+        return Results.BadRequest(new { error = "Klasör bu derse ait değil." });
+    var topicId = folder?.TopicId ?? input.TopicId;
+    if (topicId.HasValue && !await db.Topics.AnyAsync(x => x.Id == topicId && x.SubjectId == id))
+        return Results.BadRequest(new { error = "Konu bu derse ait değil." });
+    var item = new StudyMaterial { SubjectId = id, TopicId = topicId, FolderId = input.FolderId, StoredFileId = input.StoredFileId, Title = input.Title.Trim() };
     db.StudyMaterials.Add(item);
     await db.SaveChangesAsync();
     return Results.Ok(new { item.Id });

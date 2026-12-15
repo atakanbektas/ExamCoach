@@ -194,7 +194,21 @@ public class StudyMaterial
     public Subject Subject { get; set; } = null!;
     public Guid StoredFileId { get; set; }
     public StoredFile StoredFile { get; set; } = null!;
+    public int? FolderId { get; set; }
+    public MaterialFolder? Folder { get; set; }
     public string Title { get; set; } = "";
+}
+
+public class MaterialFolder
+{
+    public int Id { get; set; }
+    public int SubjectId { get; set; }
+    public Subject Subject { get; set; } = null!;
+    public int? TopicId { get; set; }
+    public Topic? Topic { get; set; }
+    public int? ParentFolderId { get; set; }
+    public MaterialFolder? ParentFolder { get; set; }
+    public string Name { get; set; } = "";
 }
 
 public class AppSetting
@@ -232,6 +246,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<StudyGoal> StudyGoals => Set<StudyGoal>();
     public DbSet<StudyNote> StudyNotes => Set<StudyNote>();
     public DbSet<StudyMaterial> StudyMaterials => Set<StudyMaterial>();
+    public DbSet<MaterialFolder> MaterialFolders => Set<MaterialFolder>();
     public DbSet<StoredFile> StoredFiles => Set<StoredFile>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<WorkbookRecord> WorkbookRecords => Set<WorkbookRecord>();
@@ -258,6 +273,18 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         m.Entity<Question>().HasIndex(x => new { x.TopicId, x.Status });
         m.Entity<Question>().HasIndex(x => x.Fingerprint).IsUnique();
         m.Entity<ReviewSchedule>().HasIndex(x => x.DueAt);
+        m.Entity<MaterialFolder>()
+            .HasOne(x => x.ParentFolder)
+            .WithMany()
+            .HasForeignKey(x => x.ParentFolderId)
+            .OnDelete(DeleteBehavior.Restrict);
+        m.Entity<MaterialFolder>()
+            .HasIndex(x => new { x.SubjectId, x.ParentFolderId, x.Name });
+        m.Entity<StudyMaterial>()
+            .HasOne(x => x.Folder)
+            .WithMany()
+            .HasForeignKey(x => x.FolderId)
+            .OnDelete(DeleteBehavior.Restrict);
         m.Entity<QuestionAttempt>().HasIndex(x => x.At);
         m.Entity<VideoWatchLog>().HasIndex(x => x.At);
         m.Entity<ReviewSchedule>()
@@ -339,5 +366,9 @@ public record TopicInput(
 
 public record SubjectInput(string Name, bool Active, int QuestionGoal);
 
-public record MaterialInput(Guid StoredFileId, string Title);
+public record MaterialInput(Guid StoredFileId, string Title, int? TopicId = null, int? FolderId = null);
 public record MaterialTitleInput(string Title);
+public record MaterialCreateInput(int SubjectId, Guid StoredFileId, string Title, int? TopicId, int? FolderId);
+public record MaterialFolderInput(int SubjectId, int? TopicId, int? ParentFolderId, string Name);
+public record MaterialFolderNameInput(string Name);
+public record MaterialMoveInput(int? FolderId);

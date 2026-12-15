@@ -79,7 +79,7 @@ export function Subjects() {
               </Typography>
             </Box>
             <Stack direction="row" flexWrap="wrap">
-              <Button component={Link} to={"/dersler/" + sub.id + "/pdfler"}>
+              <Button component={Link} to={"/materyaller?subjectId=" + sub.id}>
                 PDF notları
               </Button>
               <IconButton
