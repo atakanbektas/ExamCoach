@@ -306,19 +306,35 @@ api.MapPut("/videos/{id:int}", async (int id, VideoInput i, AppDb db) =>
         return Results.BadRequest(new { error = "Geçersiz süre veya durum." });
     var minutes = i.Status == "İzlendi" ? v.DurationMinutes : i.WatchedMinutes;
     var delta = minutes - v.WatchedMinutes;
+    var recordedAt = i.WatchedAt?.ToUniversalTime() ?? DateTimeOffset.UtcNow;
     if (delta != 0)
         db.VideoWatchLogs.Add(
             new()
             {
                 VideoId = id,
                 Minutes = delta,
-                At = i.WatchedAt?.ToUniversalTime() ?? DateTimeOffset.UtcNow,
+                At = recordedAt,
             }
         );
     v.WatchedMinutes = minutes;
     v.Status = i.Status;
     v.Note = i.Note;
-    v.WatchedAt = i.WatchedAt?.ToUniversalTime() ?? DateTimeOffset.UtcNow;
+    v.WatchedAt = recordedAt;
+    if (i.Status == "İzlendi")
+    {
+        var day = Study.Day(recordedAt);
+        var localStart = day.ToDateTime(TimeOnly.MinValue);
+        var nextLocalStart = day.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        var fromUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, Study.Zone));
+        var untilUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(nextLocalStart, Study.Zone));
+        var alreadyLogged = await db.VideoWatchLogs
+            .Where(x => x.VideoId == id && x.At >= fromUtc && x.At < untilUtc)
+            .SumAsync(x => (decimal?)x.Minutes) ?? 0m;
+        alreadyLogged += delta;
+        var completionCredit = Math.Max(0m, v.DurationMinutes - alreadyLogged);
+        if (completionCredit > 0)
+            db.VideoWatchLogs.Add(new() { VideoId = id, Minutes = completionCredit, At = recordedAt });
+    }
     await db.SaveChangesAsync();
     return Results.Ok(v);
 });

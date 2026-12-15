@@ -310,6 +310,7 @@ export function Videos() {
               <TextField
                 type="date"
                 label="İzleme tarihi (İstanbul)"
+                helperText="İzlendi olarak kaydedince video süresi bu tarihin hedefine eklenir."
                 slotProps={{ inputLabel: { shrink: true } }}
                 value={
                   edit.watchedAt
