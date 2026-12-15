@@ -124,8 +124,8 @@ function App() {
       severity: NoticeSeverity;
     } | null>(null);
   const audioContext = React.useRef<AudioContext | null>(null);
-  const lastActionSoundAt = React.useRef(0);
   const lastRouteKey = React.useRef<string | null>(null);
+  const soundVariant = React.useRef(0);
   const [catalog, setCatalog] = useState<Catalog>({
     subjects: [],
     topics: [],
@@ -139,30 +139,39 @@ function App() {
         const context =
           audioContext.current ?? (audioContext.current = new AudioContext());
         if (context.state === "suspended") void context.resume();
-        const notes =
-          cue === "action"
-            ? [392]
-            : cue === "navigation"
-              ? [440, 587]
-              : cue === "error"
-                ? [330, 246]
-                : cue === "warning"
-                  ? [440]
-                  : [523, 659];
-        const volume = cue === "action" ? 0.018 : 0.035;
+        const melodies: Record<typeof cue, number[][]> = {
+          action: [[440], [523], [587], [659, 784], [392, 523], [784, 659]],
+          navigation: [
+            [392, 523, 659],
+            [440, 587, 784],
+            [523, 659, 880],
+            [587, 784, 988],
+            [349, 523, 698],
+          ],
+          success: [[523, 659], [587, 784], [659, 784, 988], [784, 988]],
+          error: [[330, 247], [370, 277], [294, 220], [392, 294]],
+          warning: [[440], [392, 523], [494]],
+          info: [[523, 659], [587, 698], [440, 587]],
+        };
+        const variants = melodies[cue];
+        const notes = variants[soundVariant.current++ % variants.length];
+        const volume =
+          cue === "action" ? 0.045 : cue === "navigation" ? 0.065 : 0.06;
+        const noteLength = cue === "action" ? 0.11 : 0.19;
+        const spacing = cue === "navigation" ? 0.12 : 0.075;
         notes.forEach((frequency, index) => {
-          const start = context.currentTime + index * 0.085;
+          const start = context.currentTime + index * spacing;
           const oscillator = context.createOscillator();
           const gain = context.createGain();
           oscillator.type = cue === "action" ? "triangle" : "sine";
           oscillator.frequency.setValueAtTime(frequency, start);
           gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.linearRampToValueAtTime(volume, start + 0.015);
-          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+          gain.gain.linearRampToValueAtTime(volume, start + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + noteLength);
           oscillator.connect(gain);
           gain.connect(context.destination);
           oscillator.start(start);
-          oscillator.stop(start + 0.15);
+          oscillator.stop(start + noteLength + 0.01);
         });
       } catch {
         // Audio is optional; notification display must work when unavailable.
@@ -196,8 +205,7 @@ function App() {
   }, [location.pathname]);
   useEffect(() => {
     if (lastRouteKey.current !== null && lastRouteKey.current !== location.key) {
-      if (Date.now() - lastActionSoundAt.current > 300)
-        playSound("navigation");
+      playSound("navigation");
     }
     lastRouteKey.current = location.key;
   }, [location.key, playSound]);
@@ -225,13 +233,14 @@ function App() {
       Boolean((control as HTMLButtonElement | HTMLInputElement).disabled)
     )
       return;
-    lastActionSoundAt.current = Date.now();
+    const href = control.getAttribute("href");
+    if (control.tagName === "A" && href?.startsWith("/") && !href.startsWith("//"))
+      return;
     playSound("action");
   };
   const playActionFromKey = (event: React.KeyboardEvent<HTMLElement>) => {
     const target = event.target;
     if (event.key === "Escape") {
-      lastActionSoundAt.current = Date.now();
       playSound("action");
       return;
     }
@@ -244,7 +253,6 @@ function App() {
       !event.metaKey &&
       !event.altKey
     ) {
-      lastActionSoundAt.current = Date.now();
       playSound("action");
     }
   };
