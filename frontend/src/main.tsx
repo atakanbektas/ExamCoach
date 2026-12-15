@@ -124,33 +124,40 @@ function App() {
       severity: NoticeSeverity;
     } | null>(null);
   const audioContext = React.useRef<AudioContext | null>(null);
+  const lastActionSoundAt = React.useRef(0);
+  const lastRouteKey = React.useRef<string | null>(null);
   const [catalog, setCatalog] = useState<Catalog>({
     subjects: [],
     topics: [],
     teachers: [],
   });
   const location = useLocation();
-  const playNoticeSound = useCallback(
-    (severity: NoticeSeverity) => {
+  const playSound = useCallback(
+    (cue: NoticeSeverity | "action" | "navigation") => {
       if (!soundEnabled || typeof window.AudioContext === "undefined") return;
       try {
         const context =
           audioContext.current ?? (audioContext.current = new AudioContext());
         if (context.state === "suspended") void context.resume();
         const notes =
-          severity === "error"
-            ? [330, 246]
-            : severity === "warning"
-              ? [440]
-              : [523, 659];
+          cue === "action"
+            ? [392]
+            : cue === "navigation"
+              ? [440, 587]
+              : cue === "error"
+                ? [330, 246]
+                : cue === "warning"
+                  ? [440]
+                  : [523, 659];
+        const volume = cue === "action" ? 0.018 : 0.035;
         notes.forEach((frequency, index) => {
           const start = context.currentTime + index * 0.085;
           const oscillator = context.createOscillator();
           const gain = context.createGain();
-          oscillator.type = "sine";
+          oscillator.type = cue === "action" ? "triangle" : "sine";
           oscillator.frequency.setValueAtTime(frequency, start);
           gain.gain.setValueAtTime(0.0001, start);
-          gain.gain.linearRampToValueAtTime(0.035, start + 0.015);
+          gain.gain.linearRampToValueAtTime(volume, start + 0.015);
           gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
           oscillator.connect(gain);
           gain.connect(context.destination);
@@ -166,9 +173,9 @@ function App() {
   const notify = useCallback(
     (text: string, severity: NoticeSeverity = "success") => {
       setMessage({ text, severity });
-      playNoticeSound(severity);
+      playSound(severity);
     },
-    [playNoticeSound],
+    [playSound],
   );
   const refresh = useCallback(async () => {
     setCatalog(await api("/catalog"));
@@ -188,6 +195,13 @@ function App() {
     setMobile(false);
   }, [location.pathname]);
   useEffect(() => {
+    if (lastRouteKey.current !== null && lastRouteKey.current !== location.key) {
+      if (Date.now() - lastActionSoundAt.current > 300)
+        playSound("navigation");
+    }
+    lastRouteKey.current = location.key;
+  }, [location.key, playSound]);
+  useEffect(() => {
     if (!soundEnabled) return;
     const primeAudio = () => {
       try {
@@ -199,6 +213,41 @@ function App() {
     window.addEventListener("pointerdown", primeAudio, { once: true });
     return () => window.removeEventListener("pointerdown", primeAudio);
   }, [soundEnabled]);
+  const playActionFromClick = (event: React.MouseEvent<HTMLElement>) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const control = target.closest<HTMLElement>(
+      "button, a[href], input, select, textarea, summary, [role='button'], [role='tab']",
+    );
+    if (!control || control.getAttribute("aria-disabled") === "true") return;
+    if (
+      "disabled" in control &&
+      Boolean((control as HTMLButtonElement | HTMLInputElement).disabled)
+    )
+      return;
+    lastActionSoundAt.current = Date.now();
+    playSound("action");
+  };
+  const playActionFromKey = (event: React.KeyboardEvent<HTMLElement>) => {
+    const target = event.target;
+    if (event.key === "Escape") {
+      lastActionSoundAt.current = Date.now();
+      playSound("action");
+      return;
+    }
+    if (
+      location.pathname.startsWith("/testler/") &&
+      /^[1-5a-e]$/i.test(event.key) &&
+      !(target instanceof HTMLInputElement) &&
+      !(target instanceof HTMLTextAreaElement) &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      lastActionSoundAt.current = Date.now();
+      playSound("action");
+    }
+  };
   const sidebar = (
     <Box
       sx={{ p: 2, height: "100%", display: "flex", flexDirection: "column" }}
@@ -278,6 +327,11 @@ function App() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
+      <Box
+        className="app-shell"
+        onClickCapture={playActionFromClick}
+        onKeyDownCapture={playActionFromKey}
+      >
       {logged === null ? (
         <Load />
       ) : !logged ? (
@@ -442,6 +496,7 @@ function App() {
           </Snackbar>
         </Ctx.Provider>
       )}
+      </Box>
     </ThemeProvider>
   );
 }

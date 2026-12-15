@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, n, type Question } from "../api";
+import { ActionDialog } from "../components/ActionDialog";
 import { Load, PageTitle, Stat, useApp, useLoad } from "../components/common";
 import { OptionLike, QuestionView } from "../components/QuestionView";
 
@@ -27,13 +28,57 @@ export function TestPlayer() {
   const { notify } = useApp();
   const [index, setIndex] = useState<number | null>(null),
     [busy, setBusy] = useState(false),
-    [seconds, setSeconds] = useState(0);
+    [seconds, setSeconds] = useState(0),
+    [actionDialog, setActionDialog] = useState<
+      "favorite" | "flag" | "finish" | null
+    >(null);
   const current = index ?? test?.currentIndex ?? 0;
   const item = test?.questions[current];
   const reveal =
     !!test?.completedAt || (test?.mode === "Öğrenme" && item?.answered);
   const q: Question | undefined = item?.question;
   const navigate = useNavigate();
+  const addFavorite = async () => {
+    try {
+      await api("/questions/bulk", { ids: [q!.id], action: "favorite" });
+      setData(await api("/tests/" + id));
+      notify("Favori durumu güncellendi.");
+    } catch (e) {
+      notify((e as Error).message, "error");
+    }
+  };
+  const confirmAction = async (value: string) => {
+    const action = actionDialog;
+    setActionDialog(null);
+    if (!action) return;
+    try {
+      if (action === "favorite") {
+        await api("/questions/bulk", {
+          ids: [q!.id],
+          action: "favorite",
+        });
+        setData(await api("/tests/" + id));
+        notify("Favori durumu güncellendi.");
+      } else if (action === "flag") {
+        await api("/questions/bulk", {
+          ids: [q!.id],
+          action: "status",
+          status: "Saçma soru",
+          reason: value,
+        });
+        setData(await api("/tests/" + id));
+        notify("Soru inceleme için işaretlendi.");
+      } else {
+        setBusy(true);
+        setData(await api("/tests/" + id + "/finish", {}));
+        setIndex(0);
+      }
+    } catch (e) {
+      notify((e as Error).message, "error");
+    } finally {
+      if (action === "finish") setBusy(false);
+    }
+  };
   useEffect(() => {
     const timer = setInterval(() => {
       if (test)
@@ -138,7 +183,7 @@ export function TestPlayer() {
         </Box>
       )}
       <Box className="test-layout">
-        <Paper sx={{ p: { xs: 2, sm: 4 } }}>
+        <Paper key={q.id} className="question-slide" sx={{ p: { xs: 2, sm: 4 } }}>
           <Stack direction="row" justifyContent="space-between" mb={2}>
             <Typography fontWeight={700}>
               Soru {current + 1} / {test.questions.length}
@@ -146,23 +191,11 @@ export function TestPlayer() {
             <Stack direction="row">
               <IconButton
                 aria-label={q.favorite ? "Favorilerden çıkar" : "Favoriye ekle"}
-                onClick={async () => {
-                  if (
-                    q.favorite &&
-                    !confirm("Bu soruyu favorilerinden çıkarmak istiyor musun?")
-                  )
-                    return;
-                  try {
-                    await api("/questions/bulk", {
-                      ids: [q.id],
-                      action: "favorite",
-                    });
-                    setData(await api("/tests/" + id));
-                    notify("Favori durumu güncellendi.");
-                  } catch (e) {
-                    notify((e as Error).message, "error");
-                  }
-                }}
+                onClick={() =>
+                  q.favorite
+                    ? setActionDialog("favorite")
+                    : void addFavorite()
+                }
               >
                 {q.favorite ? <Star sx={{ color: "#111" }} /> : <StarBorder />}
               </IconButton>
@@ -175,23 +208,7 @@ export function TestPlayer() {
               </IconButton>
               <IconButton
                 aria-label="Saçma soru olarak işaretle"
-                onClick={async () => {
-                  const reason = prompt(
-                    "Saçma soru olarak işaretlensin mi? İsteğe bağlı neden yazın.",
-                  );
-                  if (reason === null) return;
-                  try {
-                    await api("/questions/bulk", {
-                      ids: [q.id],
-                      action: "status",
-                      status: "Saçma soru",
-                      reason,
-                    });
-                    setData(await api("/tests/" + id));
-                  } catch (e) {
-                    notify((e as Error).message, "error");
-                  }
-                }}
+                onClick={() => setActionDialog("flag")}
               >
                 <FlagOutlined />
               </IconButton>
@@ -286,19 +303,7 @@ export function TestPlayer() {
               sx={{ mt: 3 }}
               disabled={busy}
               onClick={async () => {
-                if (
-                  !confirm("Testi bitir? Cevaplanmayan sorular boş sayılacak.")
-                )
-                  return;
-                setBusy(true);
-                try {
-                  setData(await api("/tests/" + id + "/finish", {}));
-                  setIndex(0);
-                } catch (e) {
-                  notify((e as Error).message, "error");
-                } finally {
-                  setBusy(false);
-                }
+                setActionDialog("finish");
               }}
             >
               Testi bitir
@@ -316,6 +321,34 @@ export function TestPlayer() {
           </Typography>
         </Paper>
       </Box>
+      <ActionDialog
+        open={!!actionDialog}
+        title={
+          actionDialog === "favorite"
+            ? "Favorilerden çıkar?"
+            : actionDialog === "flag"
+              ? "Soruyu incelemeye gönder?"
+              : "Testi bitir?"
+        }
+        message={
+          actionDialog === "favorite"
+            ? "Bu soru favorilerinden çıkarılacak."
+            : actionDialog === "flag"
+              ? "Bu soru çalışma alanında saçma soru olarak işaretlenecek. İstersen bir neden ekle."
+              : "Cevaplanmayan sorular boş sayılacak ve test tamamlanacak."
+        }
+        inputLabel={actionDialog === "flag" ? "Neden? (isteğe bağlı)" : undefined}
+        confirmLabel={
+          actionDialog === "favorite"
+            ? "Favoriden çıkar"
+            : actionDialog === "flag"
+              ? "İşaretle"
+              : "Testi bitir"
+        }
+        destructive={actionDialog === "finish"}
+        onCancel={() => setActionDialog(null)}
+        onConfirm={confirmAction}
+      />
     </>
   );
 }

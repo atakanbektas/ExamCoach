@@ -37,6 +37,7 @@ import {
   useLoad,
 } from "../components/common";
 import { QuestionView } from "../components/QuestionView";
+import { ActionDialog } from "../components/ActionDialog";
 
 export function ImportDialog({
   open,
@@ -47,6 +48,7 @@ export function ImportDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const { notify } = useApp();
   const [preview, setPreview] = useState<any>(null),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -141,7 +143,7 @@ export function ImportDialog({
               setPreview(null);
               onDone();
               onClose();
-              alert(
+              notify(
                 `${r.added} soru aktarıldı; ${r.skipped} mevcut soru atlandı.`,
               );
             } catch (e) {
@@ -174,6 +176,12 @@ export function QuestionBank() {
     [history, setHistory] = useState<any>(null),
     [move, setMove] = useState(false),
     [moveTo, setMoveTo] = useState(""),
+    [bulkDialog, setBulkDialog] = useState<"delete" | "reason" | null>(null),
+    [pendingBulk, setPendingBulk] = useState<{
+      action: string;
+      value?: string;
+      ids: number[];
+    } | null>(null),
     [debounced, setDebounced] = useState(""),
     [page, setPage] = useState(1);
   const query = new URLSearchParams();
@@ -208,18 +216,13 @@ export function QuestionBank() {
     setSelected([]);
   }, [subject, topic, status, debounced, fav]);
   const { data: stats, reload: reloadStats } = useLoad("/statistics");
-  const bulk = async (action: string, value?: string, ids = selected) => {
+  const executeBulk = async (
+    action: string,
+    value?: string,
+    ids = selected,
+    reason = "",
+  ) => {
     try {
-      let reason = "";
-      if (
-        action === "delete" &&
-        !confirm(
-          "Seçili sorular bankadan kaldırılsın mı? Cevap geçmişi korunur.",
-        )
-      )
-        return;
-      if (value === "Saçma soru")
-        reason = prompt("Neden? (isteğe bağlı)") ?? "";
       await api("/questions/bulk", {
         ids,
         action,
@@ -234,6 +237,21 @@ export function QuestionBank() {
     } catch (e) {
       notify((e as Error).message, "error");
     }
+  };
+  const bulk = async (action: string, value?: string, ids = selected) => {
+    if (action === "delete" || value === "Saçma soru") {
+      setPendingBulk({ action, value, ids });
+      setBulkDialog(action === "delete" ? "delete" : "reason");
+      return;
+    }
+    await executeBulk(action, value, ids);
+  };
+  const completeBulkDialog = async (reason: string) => {
+    const request = pendingBulk;
+    setBulkDialog(null);
+    setPendingBulk(null);
+    if (request)
+      await executeBulk(request.action, request.value, request.ids, reason);
   };
   function folder(t: Topic, depth = 0): React.ReactNode {
     const count = stats?.topics.find((x: any) => x.id === t.id)?.questions;
@@ -524,6 +542,23 @@ export function QuestionBank() {
           void reload();
           void reloadStats();
         }}
+      />
+      <ActionDialog
+        open={!!bulkDialog}
+        title={bulkDialog === "delete" ? "Soruları bankadan kaldır?" : "Neden bilemedin?"}
+        message={
+          bulkDialog === "delete"
+            ? "Seçili sorular bankadan kaldırılacak. Cevap geçmişi korunur."
+            : "İstersen bu sorular için kısa bir not ekleyebilirsin."
+        }
+        inputLabel={bulkDialog === "reason" ? "İsteğe bağlı not" : undefined}
+        confirmLabel={bulkDialog === "delete" ? "Soruları kaldır" : "Kaydet"}
+        destructive={bulkDialog === "delete"}
+        onCancel={() => {
+          setBulkDialog(null);
+          setPendingBulk(null);
+        }}
+        onConfirm={completeBulkDialog}
       />
       <Dialog
         open={!!detail}
