@@ -322,6 +322,26 @@ api.MapPut("/videos/{id:int}", async (int id, VideoInput i, AppDb db) =>
     await db.SaveChangesAsync();
     return Results.Ok(v);
 });
+api.MapPost("/videos/{id:int}/watch", async (int id, VideoWatchInput input, AppDb db) =>
+{
+    if (input.Seconds <= 0 || input.Seconds > 60)
+        return Results.BadRequest(new { error = "İzleme aralığı geçersiz." });
+    var video = await db.Videos.FindAsync(id);
+    if (video == null)
+        return Results.NotFound();
+    var minutes = input.Seconds / 60m;
+    var progressMinutes = Math.Min(minutes, Math.Max(0, video.DurationMinutes - video.WatchedMinutes));
+    var now = DateTimeOffset.UtcNow;
+    video.WatchedMinutes += progressMinutes;
+    if (video.WatchedMinutes >= video.DurationMinutes)
+        video.Status = "İzlendi";
+    else if (video.Status != "İzlendi")
+        video.Status = "İzleniyor";
+    video.WatchedAt = now;
+    db.VideoWatchLogs.Add(new VideoWatchLog { VideoId = id, Minutes = minutes, At = now });
+    await db.SaveChangesAsync();
+    return Results.Ok(new { video.WatchedMinutes, video.Status });
+});
 api.MapGet("/workbook/report", (AppDb db) => WorkbookImport.Report(db));
 api.MapGet("/workbook/records", async (AppDb db) =>
     await db.WorkbookRecords.OrderBy(x => x.Id).ToListAsync()

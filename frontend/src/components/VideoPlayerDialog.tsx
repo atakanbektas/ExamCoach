@@ -1,5 +1,7 @@
 import OpenInNewOutlined from "@mui/icons-material/OpenInNewOutlined";
 import {
+  Alert,
+  Box,
   Button,
   Dialog,
   DialogContent,
@@ -7,6 +9,46 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+
+type YouTubeApi = {
+  Player: new (element: HTMLElement, options: any) => any;
+  PlayerState: { PLAYING: number };
+};
+
+declare global {
+  interface Window {
+    YT?: YouTubeApi;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+let youtubeApiPromise: Promise<YouTubeApi> | undefined;
+
+function loadYouTubeApi() {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  if (!youtubeApiPromise) {
+    youtubeApiPromise = new Promise<YouTubeApi>((resolve, reject) => {
+      const previousReady = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => {
+        previousReady?.();
+        if (window.YT?.Player) resolve(window.YT);
+        else reject(new Error("YouTube oynatıcı başlatılamadı."));
+      };
+      let script = document.querySelector<HTMLScriptElement>(
+        'script[src="https://www.youtube.com/iframe_api"]',
+      );
+      if (!script) {
+        script = document.createElement("script");
+        script.src = "https://www.youtube.com/iframe_api";
+        script.async = true;
+        script.onerror = () => reject(new Error("YouTube oynatıcı yüklenemedi."));
+        document.head.appendChild(script);
+      }
+    });
+  }
+  return youtubeApiPromise;
+}
 
 function youtubeVideoId(rawUrl: string): string | null {
   try {
@@ -33,11 +75,98 @@ function youtubeVideoId(rawUrl: string): string | null {
 export function VideoPlayerDialog({
   video,
   onClose,
+  onWatch,
 }: {
   video: any | null;
   onClose: () => void;
+  onWatch: (seconds: number) => Promise<void>;
 }) {
   const videoId = video ? youtubeVideoId(video.url) : null;
+  const playerHost = useRef<HTMLDivElement>(null);
+  const onWatchRef = useRef(onWatch);
+  const [playerError, setPlayerError] = useState("");
+
+  useEffect(() => {
+    onWatchRef.current = onWatch;
+  }, [onWatch]);
+
+  useEffect(() => {
+    if (!videoId || !video || !playerHost.current) return;
+    let cancelled = false;
+    let player: any;
+    let timer: number | undefined;
+    let lastTime: number | null = null;
+    let pendingSeconds = 0;
+    let saveChain = Promise.resolve();
+
+    const flush = () => {
+      if (pendingSeconds < 0.1) return;
+      const seconds = pendingSeconds;
+      pendingSeconds = 0;
+      saveChain = saveChain.then(() => onWatchRef.current(seconds));
+    };
+    const sample = () => {
+      if (!player) return;
+      const current = Number(player.getCurrentTime());
+      if (Number.isFinite(current)) {
+        if (lastTime !== null) {
+          const elapsed = current - lastTime;
+          // Ignore seeks and stalls; count only elapsed playback time.
+          if (elapsed > 0 && elapsed <= 15) pendingSeconds += elapsed;
+        }
+        lastTime = current;
+      }
+      if (pendingSeconds >= 15) flush();
+    };
+    const stopTracking = (takeFinalSample: boolean) => {
+      if (timer !== undefined) window.clearInterval(timer);
+      timer = undefined;
+      if (takeFinalSample) sample();
+      lastTime = null;
+      flush();
+    };
+
+    void loadYouTubeApi()
+      .then((youtube) => {
+        if (cancelled || !playerHost.current) return;
+        player = new youtube.Player(playerHost.current, {
+          videoId,
+          playerVars: {
+            autoplay: 1,
+            enablejsapi: 1,
+            origin: window.location.origin,
+            rel: 0,
+          },
+          events: {
+            onReady: () => {
+              if (player) lastTime = Number(player.getCurrentTime()) || 0;
+            },
+            onStateChange: (event: { data: number }) => {
+              if (event.data === youtube.PlayerState.PLAYING) {
+                if (timer !== undefined) window.clearInterval(timer);
+                lastTime = Number(player.getCurrentTime()) || 0;
+                timer = window.setInterval(sample, 5000);
+              } else {
+                stopTracking(true);
+              }
+            },
+          },
+        });
+      })
+      .catch((error: Error) => {
+        if (!cancelled) setPlayerError(error.message);
+      });
+
+    return () => {
+      cancelled = true;
+      stopTracking(true);
+      player?.destroy();
+    };
+  }, [video?.id, videoId]);
+
+  useEffect(() => {
+    setPlayerError("");
+  }, [video?.id]);
 
   return (
     <Dialog open={!!video} onClose={onClose} fullWidth maxWidth="md">
@@ -59,23 +188,19 @@ export function VideoPlayerDialog({
                     overflow: "hidden",
                   }}
                 >
-                  <iframe
-                    title={video.title}
-                    src={`https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0`}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                    referrerPolicy="strict-origin-when-cross-origin"
-                    allowFullScreen
-                    style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
-                  />
+                  <Box ref={playerHost} sx={{ width: "100%", height: "100%" }} />
                 </Stack>
+                {playerError ? (
+                  <Alert severity="warning" sx={{ mt: 1 }}>{playerError}</Alert>
+                ) : null}
                 <Typography variant="caption" color="text.secondary" display="block" mt={1}>
-                  Video YouTube tarafından sağlanır. Bazı videolarda site içinde oynatma kapalı olabilir.
+                  Oynatılan süre otomatik olarak günlük hedefe ve video ilerlemene eklenir.
                 </Typography>
               </>
             ) : (
               <Stack spacing={2} py={2}>
                 <Typography>
-                  Bu kayıt doğrudan video bağlantısı içermiyor; YouTube arama sayfasından açabilirsin.
+                  Bu kayıt doğrudan YouTube videosu içermiyor; site dışında izlenen süreyi elle kaydedebilirsin.
                 </Typography>
                 <Button
                   component="a"

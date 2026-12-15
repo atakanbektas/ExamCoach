@@ -327,6 +327,8 @@ public record VideoInput(
     DateTimeOffset? WatchedAt
 );
 
+public record VideoWatchInput(decimal Seconds);
+
 public record OptionInput(int? Id, string Text, bool IsCorrect);
 
 public record ImageInput(Guid FileId, bool Explanation);

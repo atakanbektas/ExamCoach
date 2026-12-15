@@ -23,7 +23,7 @@ import {
   Typography,
 } from "@mui/material";
 import { alpha } from "@mui/material/styles";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api, date, n } from "../api";
 import { Empty, Load, PageTitle, useApp, useLoad } from "../components/common";
@@ -112,6 +112,17 @@ export function Videos() {
       notify((e as Error).message, "error");
     }
   };
+  const recordWatchedSeconds = useCallback(
+    async (videoId: number, seconds: number) => {
+      try {
+        await api(`/videos/${videoId}/watch`, { seconds }, "POST");
+        await reload();
+      } catch (e) {
+        notify((e as Error).message, "error");
+      }
+    },
+    [notify, reload],
+  );
   return (
     <>
       <PageTitle
@@ -333,7 +344,11 @@ export function Videos() {
           </Button>
         </DialogActions>
       </Dialog>
-      <VideoPlayerDialog video={playing} onClose={() => setPlaying(null)} />
+      <VideoPlayerDialog
+        video={playing}
+        onClose={() => setPlaying(null)}
+        onWatch={(seconds) => recordWatchedSeconds(playing?.id, seconds)}
+      />
     </>
   );
 }

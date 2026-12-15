@@ -14,7 +14,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, date, n } from "../api";
 import { Load, PageTitle, Stat, useApp, useLoad } from "../components/common";
@@ -61,11 +61,22 @@ export function SubjectCard({ s }: { s: any }) {
 
 export function Dashboard() {
   const { data: s, error, reload } = useLoad("/statistics");
-  const { data: videos } = useLoad<any[]>("/videos");
+  const { data: videos, reload: reloadVideos } = useLoad<any[]>("/videos");
   const [playing, setPlaying] = useState<any>(null);
   const resume = videos ? resumeVideo(videos) : null;
   const { notify } = useApp();
   const navigate = useNavigate();
+  const recordWatchedSeconds = useCallback(
+    async (videoId: number, seconds: number) => {
+      try {
+        await api(`/videos/${videoId}/watch`, { seconds }, "POST");
+        await Promise.all([reload(), reloadVideos()]);
+      } catch (e) {
+        notify((e as Error).message, "error");
+      }
+    },
+    [notify, reload, reloadVideos],
+  );
   if (!s) return <Load error={error} />;
   return (
     <>
@@ -262,7 +273,11 @@ export function Dashboard() {
       <Box mt={3}>
         <ReviewCard kind="due" onChange={reload} />
       </Box>
-      <VideoPlayerDialog video={playing} onClose={() => setPlaying(null)} />
+      <VideoPlayerDialog
+        video={playing}
+        onClose={() => setPlaying(null)}
+        onWatch={(seconds) => recordWatchedSeconds(playing?.id, seconds)}
+      />
     </>
   );
 }
