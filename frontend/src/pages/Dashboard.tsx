@@ -14,9 +14,11 @@ import {
   Stack,
   Typography,
 } from "@mui/material";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, date, n } from "../api";
 import { Load, PageTitle, Stat, useApp, useLoad } from "../components/common";
+import { VideoPlayerDialog } from "../components/VideoPlayerDialog";
 import { ReviewCard } from "./Review";
 import { resumeVideo } from "./Videos";
 
@@ -60,6 +62,7 @@ export function SubjectCard({ s }: { s: any }) {
 export function Dashboard() {
   const { data: s, error, reload } = useLoad("/statistics");
   const { data: videos } = useLoad<any[]>("/videos");
+  const [playing, setPlaying] = useState<any>(null);
   const resume = videos ? resumeVideo(videos) : null;
   const { notify } = useApp();
   const navigate = useNavigate();
@@ -112,14 +115,14 @@ export function Dashboard() {
           {resume && (
             <Typography fontSize={13} sx={{ color: "#c1ccd9", mt: 1.5 }}>
               Sıradaki: {resume.teacher} · {resume.sequence}. {resume.title} ·{" "}
-              <a
-                href={resume.url}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Button
+                size="small"
+                color="secondary"
+                onClick={() => setPlaying(resume)}
                 style={{ color: "#b9ddd8" }}
               >
-                YouTube’da aç
-              </a>
+                Sitede oynat
+              </Button>
             </Typography>
           )}
         </Box>
@@ -259,6 +262,7 @@ export function Dashboard() {
       <Box mt={3}>
         <ReviewCard kind="due" onChange={reload} />
       </Box>
+      <VideoPlayerDialog video={playing} onClose={() => setPlaying(null)} />
     </>
   );
 }

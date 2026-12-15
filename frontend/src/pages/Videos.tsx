@@ -26,6 +26,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api, date, n } from "../api";
 import { Empty, Load, PageTitle, useApp, useLoad } from "../components/common";
+import { VideoPlayerDialog } from "../components/VideoPlayerDialog";
 
 export function Videos() {
   const { catalog, notify } = useApp();
@@ -37,6 +38,7 @@ export function Videos() {
     [status, setStatus] = useState(""),
     [search, setSearch] = useState(""),
     [edit, setEdit] = useState<any>(null),
+    [playing, setPlaying] = useState<any>(null),
     [open, setOpen] = useState<Set<number>>(new Set());
   useEffect(() => {
     const r = videos && resumeVideo(videos);
@@ -205,6 +207,7 @@ export function Videos() {
           <VideoRow
             v={resume}
             onEdit={setEdit}
+            onPlay={setPlaying}
             onWatched={(v) =>
               save({ ...v, status: "İzlendi", watchedAt: null })
             }
@@ -249,6 +252,7 @@ export function Videos() {
                       v={v}
                       highlight={v.id === resume?.id}
                       onEdit={setEdit}
+                      onPlay={setPlaying}
                       onWatched={(v) =>
                         save({ ...v, status: "İzlendi", watchedAt: null })
                       }
@@ -328,6 +332,7 @@ export function Videos() {
           </Button>
         </DialogActions>
       </Dialog>
+      <VideoPlayerDialog video={playing} onClose={() => setPlaying(null)} />
     </>
   );
 }
@@ -363,11 +368,13 @@ function VideoRow({
   highlight,
   onEdit,
   onWatched,
+  onPlay,
 }: {
   v: any;
   highlight?: boolean;
   onEdit: (v: any) => void;
   onWatched: (v: any) => void;
+  onPlay: (v: any) => void;
 }) {
   return (
     <Box className={"video-row" + (highlight ? " highlight" : "")}>
@@ -407,10 +414,8 @@ function VideoRow({
           }
         >
           <IconButton
-            href={v.url}
-            target="_blank"
-            rel="noopener noreferrer"
             aria-label="Videoyu aç"
+            onClick={() => onPlay(v)}
           >
             <PlayCircleOutline />
           </IconButton>
@@ -439,11 +444,13 @@ function VideoTile({
   highlight,
   onEdit,
   onWatched,
+  onPlay,
 }: {
   v: any;
   highlight?: boolean;
   onEdit: (v: any) => void;
   onWatched: (v: any) => void;
+  onPlay: (v: any) => void;
 }) {
   return (
     <Paper
@@ -496,10 +503,8 @@ function VideoTile({
         >
           <IconButton
             size="small"
-            href={v.url}
-            target="_blank"
-            rel="noopener noreferrer"
             aria-label="Videoyu aç"
+            onClick={() => onPlay(v)}
           >
             <PlayCircleOutline />
           </IconButton>
