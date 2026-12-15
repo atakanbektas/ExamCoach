@@ -16,10 +16,12 @@ import React, {
 } from "react";
 import { api, type Catalog } from "../api";
 
+export type NoticeSeverity = "success" | "error" | "warning" | "info";
+
 export const Ctx = createContext<{
   catalog: Catalog;
   refresh: () => Promise<void>;
-  notify: (s: string) => void;
+  notify: (s: string, severity?: NoticeSeverity) => void;
 }>({
   catalog: { subjects: [], topics: [], teachers: [] },
   refresh: async () => {},

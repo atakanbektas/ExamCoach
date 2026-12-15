@@ -149,7 +149,7 @@ export function Tests() {
               });
               navigate("/testler/" + t.id);
             } catch (e) {
-              notify((e as Error).message);
+              notify((e as Error).message, "error");
             }
           }}
         >

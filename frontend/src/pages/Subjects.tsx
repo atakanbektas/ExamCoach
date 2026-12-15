@@ -46,7 +46,7 @@ export function Subjects() {
       await refresh();
       notify("Kaydedildi.");
     } catch (e) {
-      notify((e as Error).message);
+      notify((e as Error).message, "error");
     }
   };
   return (

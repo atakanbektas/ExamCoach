@@ -22,6 +22,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { alpha } from "@mui/material/styles";
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { api, date, n } from "../api";
@@ -108,7 +109,7 @@ export function Videos() {
       await reload();
       notify("İzleme kaydı güncellendi.");
     } catch (e) {
-      notify((e as Error).message);
+      notify((e as Error).message, "error");
     }
   };
   return (
@@ -454,15 +455,29 @@ function VideoTile({
 }) {
   return (
     <Paper
-      className="video-tile"
+      className={"video-tile" + (v.status === "İzlendi" ? " video-tile-complete" : "")}
       variant="outlined"
       sx={{
+        borderWidth: v.status === "İzlendi" ? 2 : 1,
         borderColor: highlight
           ? "primary.main"
           : v.status === "İzlendi"
             ? "success.main"
             : "divider",
-        bgcolor: highlight ? "action.selected" : "background.paper",
+        bgcolor:
+          v.status === "İzlendi"
+            ? (theme) =>
+                alpha(
+                  theme.palette.success.main,
+                  theme.palette.mode === "dark" ? 0.23 : 0.12,
+                )
+            : highlight
+              ? "action.selected"
+              : "background.paper",
+        boxShadow:
+          v.status === "İzlendi"
+            ? (theme) => `0 0 0 3px ${alpha(theme.palette.success.main, 0.12)}`
+            : "none",
       }}
     >
       <Stack direction="row" justifyContent="space-between" alignItems="center">

@@ -88,7 +88,7 @@ export function TopicPage() {
                 setNote("");
                 await reload();
               } catch (e) {
-                notify((e as Error).message);
+                notify((e as Error).message, "error");
               }
             }}
           >
@@ -137,7 +137,7 @@ export function TopicPage() {
                   });
                   await reload();
                 } catch (e) {
-                  notify((e as Error).message);
+                  notify((e as Error).message, "error");
                 }
                 e.target.value = "";
               }}

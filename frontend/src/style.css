@@ -383,6 +383,41 @@ details summary {
   display: flex;
   flex-direction: column;
   gap: 7px;
+  transition:
+    transform 160ms ease,
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease !important;
+}
+.video-tile:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 22px #15355018;
+}
+.video-tile-complete:hover {
+  box-shadow: 0 10px 24px #25856a30 !important;
+}
+.page-enter {
+  animation: page-enter 240ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 .video-title {
   display: -webkit-box;

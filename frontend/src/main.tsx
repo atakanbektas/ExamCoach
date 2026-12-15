@@ -1,6 +1,7 @@
 import {
   AddCircleOutline,
   BarChartOutlined,
+  Close,
   DarkModeOutlined,
   DashboardOutlined,
   LibraryBooksOutlined,
@@ -12,8 +13,11 @@ import {
   Replay,
   SchoolOutlined,
   SettingsOutlined,
+  VolumeOffOutlined,
+  VolumeUpOutlined,
 } from "@mui/icons-material";
 import {
+  Alert,
   Box,
   Button,
   createTheme,
@@ -40,7 +44,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { api, date, type Catalog } from "./api";
-import { Ctx, Empty, Load } from "./components/common";
+import { Ctx, Empty, Load, type NoticeSeverity } from "./components/common";
 import { Dashboard } from "./pages/Dashboard";
 import { Login } from "./pages/Login";
 import { QuestionBank } from "./pages/QuestionBank";
@@ -112,13 +116,60 @@ function App() {
   );
   const [logged, setLogged] = useState<boolean | null>(null),
     [mobile, setMobile] = useState(false),
-    [message, setMessage] = useState("");
+    [soundEnabled, setSoundEnabled] = useState(
+      localStorage.getItem("sound") !== "off",
+    ),
+    [message, setMessage] = useState<{
+      text: string;
+      severity: NoticeSeverity;
+    } | null>(null);
+  const audioContext = React.useRef<AudioContext | null>(null);
   const [catalog, setCatalog] = useState<Catalog>({
     subjects: [],
     topics: [],
     teachers: [],
   });
   const location = useLocation();
+  const playNoticeSound = useCallback(
+    (severity: NoticeSeverity) => {
+      if (!soundEnabled || typeof window.AudioContext === "undefined") return;
+      try {
+        const context =
+          audioContext.current ?? (audioContext.current = new AudioContext());
+        if (context.state === "suspended") void context.resume();
+        const notes =
+          severity === "error"
+            ? [330, 246]
+            : severity === "warning"
+              ? [440]
+              : [523, 659];
+        notes.forEach((frequency, index) => {
+          const start = context.currentTime + index * 0.085;
+          const oscillator = context.createOscillator();
+          const gain = context.createGain();
+          oscillator.type = "sine";
+          oscillator.frequency.setValueAtTime(frequency, start);
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.linearRampToValueAtTime(0.035, start + 0.015);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+          oscillator.connect(gain);
+          gain.connect(context.destination);
+          oscillator.start(start);
+          oscillator.stop(start + 0.15);
+        });
+      } catch {
+        // Audio is optional; notification display must work when unavailable.
+      }
+    },
+    [soundEnabled],
+  );
+  const notify = useCallback(
+    (text: string, severity: NoticeSeverity = "success") => {
+      setMessage({ text, severity });
+      playNoticeSound(severity);
+    },
+    [playNoticeSound],
+  );
   const refresh = useCallback(async () => {
     setCatalog(await api("/catalog"));
   }, []);
@@ -136,6 +187,18 @@ function App() {
   useEffect(() => {
     setMobile(false);
   }, [location.pathname]);
+  useEffect(() => {
+    if (!soundEnabled) return;
+    const primeAudio = () => {
+      try {
+        audioContext.current ??= new AudioContext();
+        if (audioContext.current.state === "suspended")
+          void audioContext.current.resume();
+      } catch {}
+    };
+    window.addEventListener("pointerdown", primeAudio, { once: true });
+    return () => window.removeEventListener("pointerdown", primeAudio);
+  }, [soundEnabled]);
   const sidebar = (
     <Box
       sx={{ p: 2, height: "100%", display: "flex", flexDirection: "column" }}
@@ -220,7 +283,7 @@ function App() {
       ) : !logged ? (
         <Login onLogin={() => setLogged(true)} />
       ) : (
-        <Ctx.Provider value={{ catalog, refresh, notify: setMessage }}>
+        <Ctx.Provider value={{ catalog, refresh, notify }}>
           <Box sx={{ display: "flex", minHeight: "100vh" }}>
             <Drawer
               variant="permanent"
@@ -270,6 +333,25 @@ function App() {
                     {date(new Date().toISOString())}
                   </Typography>
                   <IconButton
+                    aria-label={
+                      soundEnabled
+                        ? "Ses efektlerini kapat"
+                        : "Ses efektlerini aç"
+                    }
+                    title={
+                      soundEnabled
+                        ? "Ses efektlerini kapat"
+                        : "Ses efektlerini aç"
+                    }
+                    onClick={() => {
+                      const enabled = !soundEnabled;
+                      localStorage.setItem("sound", enabled ? "on" : "off");
+                      setSoundEnabled(enabled);
+                    }}
+                  >
+                    {soundEnabled ? <VolumeUpOutlined /> : <VolumeOffOutlined />}
+                  </IconButton>
+                  <IconButton
                     aria-label="Temayı değiştir"
                     onClick={() => {
                       localStorage.setItem("theme", dark ? "light" : "dark");
@@ -283,6 +365,8 @@ function App() {
               </Box>
               <Box
                 component="main"
+                key={location.pathname}
+                className="page-enter"
                 sx={{ p: { xs: 2, sm: 3, lg: 4 }, maxWidth: 1600, mx: "auto" }}
               >
                 <Routes>
@@ -324,10 +408,38 @@ function App() {
           </Box>
           <Snackbar
             open={!!message}
-            autoHideDuration={5000}
-            onClose={() => setMessage("")}
-            message={message}
-          />
+            autoHideDuration={4200}
+            onClose={() => setMessage(null)}
+            anchorOrigin={{ vertical: "top", horizontal: "right" }}
+            sx={{ mt: { xs: 1, sm: 2 }, mr: { xs: 1, sm: 2 } }}
+          >
+            {message ? (
+              <Alert
+                severity={message.severity}
+                variant="filled"
+                onClose={() => setMessage(null)}
+                action={
+                  <IconButton
+                    size="small"
+                    aria-label="Bildirimi kapat"
+                    color="inherit"
+                    onClick={() => setMessage(null)}
+                  >
+                    <Close fontSize="small" />
+                  </IconButton>
+                }
+                sx={{
+                  minWidth: { sm: 320 },
+                  maxWidth: 460,
+                  borderRadius: 3,
+                  alignItems: "center",
+                  boxShadow: "0 12px 36px #10263b30",
+                }}
+              >
+                {message.text}
+              </Alert>
+            ) : undefined}
+          </Snackbar>
         </Ctx.Provider>
       )}
     </ThemeProvider>

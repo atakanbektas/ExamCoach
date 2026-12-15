@@ -69,7 +69,7 @@ export function TestPlayer() {
           ),
         );
       } catch (e) {
-        notify((e as Error).message);
+        notify((e as Error).message, "error");
       } finally {
         setBusy(false);
       }
@@ -83,7 +83,7 @@ export function TestPlayer() {
       try {
         await api("/tests/" + id + "/position/" + i, {}, "PUT");
       } catch (e) {
-        notify((e as Error).message);
+        notify((e as Error).message, "error");
       }
     },
     [test, id, notify],
@@ -160,7 +160,7 @@ export function TestPlayer() {
                     setData(await api("/tests/" + id));
                     notify("Favori durumu güncellendi.");
                   } catch (e) {
-                    notify((e as Error).message);
+                    notify((e as Error).message, "error");
                   }
                 }}
               >
@@ -189,7 +189,7 @@ export function TestPlayer() {
                     });
                     setData(await api("/tests/" + id));
                   } catch (e) {
-                    notify((e as Error).message);
+                    notify((e as Error).message, "error");
                   }
                 }}
               >
@@ -295,7 +295,7 @@ export function TestPlayer() {
                   setData(await api("/tests/" + id + "/finish", {}));
                   setIndex(0);
                 } catch (e) {
-                  notify((e as Error).message);
+                  notify((e as Error).message, "error");
                 } finally {
                   setBusy(false);
                 }

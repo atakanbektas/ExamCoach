@@ -100,7 +100,7 @@ export function Settings() {
                   setData(await api("/settings", { ...s, reviewDays }, "PUT"));
                   notify("Ayarlar kaydedildi.");
                 } catch (e) {
-                  notify((e as Error).message);
+                  notify((e as Error).message, "error");
                 }
               }}
             >
@@ -128,7 +128,7 @@ export function Settings() {
                     await api("/subjects/" + sub.id, { ...sub, active }, "PUT");
                     await refresh();
                   } catch (e) {
-                    notify((e as Error).message);
+                    notify((e as Error).message, "error");
                   }
                 }}
               />
@@ -164,7 +164,7 @@ export function Settings() {
                   window.dispatchEvent(new Event("unauthorized"));
                   notify("Şifre değiştirildi. Yeniden giriş yapın.");
                 } catch (e) {
-                  notify((e as Error).message);
+                  notify((e as Error).message, "error");
                 }
               }}
             >
@@ -229,7 +229,7 @@ export function Settings() {
               });
               await reloadGoals();
             } catch (e) {
-              notify((e as Error).message);
+              notify((e as Error).message, "error");
             }
           }}
         >
@@ -282,7 +282,7 @@ export function Settings() {
                 await reloadReport();
                 await refresh();
               } catch (e) {
-                notify((e as Error).message);
+                notify((e as Error).message, "error");
               }
               e.target.value = "";
             }}

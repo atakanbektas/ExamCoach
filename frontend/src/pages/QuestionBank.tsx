@@ -232,7 +232,7 @@ export function QuestionBank() {
       await reloadStats();
       notify("Güncellendi.");
     } catch (e) {
-      notify((e as Error).message);
+      notify((e as Error).message, "error");
     }
   };
   function folder(t: Topic, depth = 0): React.ReactNode {
