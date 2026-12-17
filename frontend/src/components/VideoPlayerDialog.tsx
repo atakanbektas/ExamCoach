@@ -29,11 +29,29 @@ function loadYouTubeApi() {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   if (!youtubeApiPromise) {
     youtubeApiPromise = new Promise<YouTubeApi>((resolve, reject) => {
+      let settled = false;
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timeout);
+        if (error) {
+          youtubeApiPromise = undefined;
+          reject(error);
+        } else if (window.YT?.Player) {
+          resolve(window.YT);
+        } else {
+          youtubeApiPromise = undefined;
+          reject(new Error("YouTube oynatıcısı başlatılamadı."));
+        }
+      };
+      const timeout = window.setTimeout(
+        () => finish(new Error("YouTube oynatıcısı zamanında yüklenemedi.")),
+        15000,
+      );
       const previousReady = window.onYouTubeIframeAPIReady;
       window.onYouTubeIframeAPIReady = () => {
         previousReady?.();
-        if (window.YT?.Player) resolve(window.YT);
-        else reject(new Error("YouTube oynatıcı başlatılamadı."));
+        finish();
       };
       let script = document.querySelector<HTMLScriptElement>(
         'script[src="https://www.youtube.com/iframe_api"]',
@@ -42,8 +60,14 @@ function loadYouTubeApi() {
         script = document.createElement("script");
         script.src = "https://www.youtube.com/iframe_api";
         script.async = true;
-        script.onerror = () => reject(new Error("YouTube oynatıcı yüklenemedi."));
+        script.onerror = () => finish(new Error("YouTube oynatıcı dosyası yüklenemedi."));
         document.head.appendChild(script);
+      } else {
+        script.addEventListener(
+          "error",
+          () => finish(new Error("YouTube oynatıcı dosyası yüklenemedi.")),
+          { once: true },
+        );
       }
     });
   }
@@ -85,6 +109,7 @@ export function VideoPlayerDialog({
   const playerHost = useRef<HTMLDivElement>(null);
   const onWatchRef = useRef(onWatch);
   const [playerError, setPlayerError] = useState("");
+  const [playerReady, setPlayerReady] = useState(false);
 
   useEffect(() => {
     onWatchRef.current = onWatch;
@@ -98,6 +123,8 @@ export function VideoPlayerDialog({
     let lastTime: number | null = null;
     let pendingSeconds = 0;
     let saveChain = Promise.resolve();
+    setPlayerReady(false);
+    setPlayerError("");
 
     const flush = () => {
       if (pendingSeconds < 0.1) return;
@@ -139,6 +166,7 @@ export function VideoPlayerDialog({
           },
           events: {
             onReady: () => {
+              if (!cancelled) setPlayerReady(true);
               if (player) lastTime = Number(player.getCurrentTime()) || 0;
             },
             onStateChange: (event: { data: number }) => {
@@ -150,11 +178,28 @@ export function VideoPlayerDialog({
                 stopTracking(true);
               }
             },
+            onError: (event: { data: number }) => {
+              const messages: Record<number, string> = {
+                2: "YouTube video bağlantısı geçersiz.",
+                5: "Video tarayıcıda oynatılamıyor.",
+                100: "Video kaldırılmış, gizli veya erişime kapalı.",
+                101: "Video sahibi bu videonun başka sitelerde oynatılmasına izin vermiyor.",
+                150: "Video sahibi bu videonun başka sitelerde oynatılmasına izin vermiyor.",
+                153: "YouTube oynatıcı isteği doğrulanamadı. Videoyu YouTube’da açabilirsin.",
+              };
+              if (!cancelled) {
+                setPlayerReady(false);
+                setPlayerError(messages[event.data] ?? `YouTube oynatıcı hatası (${event.data}).`);
+              }
+            },
           },
         });
       })
       .catch((error: Error) => {
-        if (!cancelled) setPlayerError(error.message);
+        if (!cancelled) {
+          setPlayerReady(false);
+          setPlayerError(error.message);
+        }
       });
 
     return () => {
@@ -188,10 +233,38 @@ export function VideoPlayerDialog({
                     overflow: "hidden",
                   }}
                 >
-                  <Box ref={playerHost} sx={{ width: "100%", height: "100%" }} />
+                  <Box
+                    ref={playerHost}
+                    sx={{
+                      position: "absolute",
+                      inset: 0,
+                      width: "100%",
+                      height: "100%",
+                      zIndex: 1,
+                      visibility: playerReady ? "visible" : "hidden",
+                    }}
+                  />
+                  <iframe
+                    title={`${video.title} YouTube oynatıcısı`}
+                    src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&rel=0`}
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                    allowFullScreen
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      width: "100%",
+                      height: "100%",
+                      border: 0,
+                      visibility: playerReady ? "hidden" : "visible",
+                      zIndex: 0,
+                    }}
+                  />
                 </Stack>
                 {playerError ? (
-                  <Alert severity="warning" sx={{ mt: 1 }}>{playerError}</Alert>
+                  <Alert severity="warning" sx={{ mt: 1 }}>
+                    {playerError} <a href={video.url} target="_blank" rel="noreferrer">YouTube’da aç</a>
+                  </Alert>
                 ) : null}
                 <Typography variant="caption" color="text.secondary" display="block" mt={1}>
                   Oynatılan süre otomatik olarak günlük hedefe ve video ilerlemene eklenir.
