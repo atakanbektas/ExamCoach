@@ -45,8 +45,8 @@ export function Videos() {
     const r = videos && resumeVideo(videos);
     if (r) setOpen(new Set([r.teacherId]));
   }, [!!videos]);
-  if (!videos) return <Load error={error} />;
-  const filtered = videos.filter(
+  const availableVideos = videos ?? [];
+  const filtered = availableVideos.filter(
     (v) =>
       (!subject || v.subjectId === +subject) &&
       (!teacher || v.teacherId === +teacher) &&
@@ -58,7 +58,7 @@ export function Videos() {
           .includes(search.toLocaleLowerCase("tr"))),
   );
   const filtering = !!(topic || status || search);
-  const resume = resumeVideo(videos);
+  const resume = resumeVideo(availableVideos);
   const groups: {
     teacherId: number;
     teacher: string;
@@ -123,6 +123,7 @@ export function Videos() {
     },
     [notify, reload],
   );
+  if (!videos) return <Load error={error} />;
   return (
     <>
       <PageTitle
