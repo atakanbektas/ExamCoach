@@ -100,6 +100,26 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 55 * 1024 * 1024);
 var app = builder.Build();
 var passwordResetSettings = builder.Configuration.GetSection("PasswordReset");
+bool PasswordResetConfigured()
+{
+    var host = passwordResetSettings["SmtpHost"]!;
+    var username = passwordResetSettings["SmtpUsername"]!;
+    var smtpPassword = passwordResetSettings["SmtpPassword"]!;
+    var recoveryEmail = passwordResetSettings["RecoveryEmail"]!;
+    var senderEmail = passwordResetSettings["SenderEmail"] ?? username;
+    var publicBaseUrl = passwordResetSettings["PublicBaseUrl"]!;
+    var port = int.TryParse(passwordResetSettings["SmtpPort"], out var configuredPort)
+        ? configuredPort
+        : 587;
+    return !string.IsNullOrWhiteSpace(host)
+        && !string.IsNullOrWhiteSpace(username)
+        && !string.IsNullOrWhiteSpace(smtpPassword)
+        && !string.IsNullOrWhiteSpace(recoveryEmail)
+        && !string.IsNullOrWhiteSpace(senderEmail)
+        && Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var publicUri)
+        && publicUri.Scheme == Uri.UriSchemeHttps
+        && port is >= 1 and <= 65535;
+}
 app.Use(
     async (c, next) =>
     {
@@ -186,26 +206,22 @@ app.MapPost(
         }
     )
     .RequireRateLimiting("login");
+app.MapGet("/api/auth/password-reset/availability", () =>
+    Results.Ok(new { available = PasswordResetConfigured() })
+);
 app.MapPost("/api/auth/password-reset/request", async (AppDb db, ILogger<Program> logger, HttpContext context) =>
 {
-    var host = passwordResetSettings["SmtpHost"];
-    var username = passwordResetSettings["SmtpUsername"];
-    var smtpPassword = passwordResetSettings["SmtpPassword"];
-    var recoveryEmail = passwordResetSettings["RecoveryEmail"];
+    var host = passwordResetSettings["SmtpHost"]!;
+    var username = passwordResetSettings["SmtpUsername"]!;
+    var smtpPassword = passwordResetSettings["SmtpPassword"]!;
+    var recoveryEmail = passwordResetSettings["RecoveryEmail"]!;
     var senderEmail = passwordResetSettings["SenderEmail"] ?? username;
     var senderName = passwordResetSettings["SenderName"] ?? "KPSS 2028";
-    var publicBaseUrl = passwordResetSettings["PublicBaseUrl"];
+    var publicBaseUrl = passwordResetSettings["PublicBaseUrl"]!;
     var port = int.TryParse(passwordResetSettings["SmtpPort"], out var configuredPort)
         ? configuredPort
         : 587;
-    if (string.IsNullOrWhiteSpace(host)
-        || string.IsNullOrWhiteSpace(username)
-        || string.IsNullOrWhiteSpace(smtpPassword)
-        || string.IsNullOrWhiteSpace(recoveryEmail)
-        || string.IsNullOrWhiteSpace(senderEmail)
-        || !Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var publicUri)
-        || publicUri.Scheme != Uri.UriSchemeHttps
-        || port is < 1 or > 65535)
+    if (!PasswordResetConfigured() || !Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var publicUri))
         return Results.Json(
             new { error = "Şifre kurtarma e-postası henüz yapılandırılmamış." },
             statusCode: StatusCodes.Status503ServiceUnavailable

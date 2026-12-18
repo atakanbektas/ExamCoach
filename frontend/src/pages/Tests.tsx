@@ -16,13 +16,15 @@ import { Empty, Load, PageTitle, useApp, useLoad } from "../components/common";
 export function Tests() {
   const { catalog, notify } = useApp();
   const { data: tests, error } = useLoad<any[]>("/tests");
+  const { data: sources } = useLoad<string[]>("/questions/sources");
   const navigate = useNavigate();
   const initial = new URLSearchParams(useLocation().search).get("topic");
   const [subject, setSubject] = useState(""),
     [topics, setTopics] = useState<number[]>(initial ? [+initial] : []),
     [count, setCount] = useState(20),
     [mode, setMode] = useState("Öğrenme"),
-    [filter, setFilter] = useState("Tümü");
+    [filter, setFilter] = useState("Tümü"),
+    [selectedSources, setSelectedSources] = useState<string[]>([]);
   return (
     <>
       <PageTitle
@@ -80,6 +82,25 @@ export function Tests() {
             <MenuItem value="Öğrenme">Öğrenme · anında geri bildirim</MenuItem>
             <MenuItem value="Sınav">Sınav · sonuçlar test sonunda</MenuItem>
           </TextField>
+        <TextField
+          select
+          label="Kaynaklar (isteğe bağlı)"
+          value={selectedSources}
+          SelectProps={{
+            multiple: true,
+            renderValue: (selected) => (selected as string[]).join(", "),
+          }}
+          onChange={(event) =>
+            setSelectedSources(event.target.value as unknown as string[])
+          }
+          helperText="Örneğin Celal Hoca veya ChatGPT. Seçmezsen tüm kaynaklar kullanılır."
+        >
+          {(sources ?? []).map((source) => (
+            <MenuItem value={source} key={source}>
+              {source}
+            </MenuItem>
+          ))}
+        </TextField>
         </Box>
         <TextField
           select
@@ -146,6 +167,7 @@ export function Tests() {
                 count,
                 filter,
                 mode,
+                sources: selectedSources,
               });
               navigate("/testler/" + t.id);
             } catch (e) {

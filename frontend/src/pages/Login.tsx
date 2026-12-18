@@ -8,7 +8,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../api";
 
 type LoginMode = "login" | "forgot" | "reset";
@@ -23,6 +23,13 @@ export function Login({ onLogin }: { onLogin: () => void }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [recoveryAvailable, setRecoveryAvailable] = useState(false);
+
+  useEffect(() => {
+    void api<{ available: boolean }>("/auth/password-reset/availability")
+      .then((result) => setRecoveryAvailable(result.available))
+      .catch(() => setRecoveryAvailable(false));
+  }, []);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -102,16 +109,18 @@ export function Login({ onLogin }: { onLogin: () => void }) {
                 >
                   Çalışma alanıma gir <ArrowForward sx={{ ml: 1 }} />
                 </Button>
-                <Button
-                  type="button"
-                  onClick={() => {
-                    setMode("forgot");
-                    setError("");
-                    setNotice("");
-                  }}
-                >
-                  Şifremi unuttum
-                </Button>
+                {recoveryAvailable && (
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      setMode("forgot");
+                      setError("");
+                      setNotice("");
+                    }}
+                  >
+                    Şifremi unuttum
+                  </Button>
+                )}
               </>
             ) : mode === "forgot" ? (
               <>

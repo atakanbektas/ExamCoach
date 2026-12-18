@@ -8,6 +8,15 @@ public static class TestApi
 {
     public static void Map(RouteGroupBuilder api)
     {
+        api.MapGet("/questions/sources", async (AppDb db) =>
+            await db.Questions
+                .Where(x => !x.Deleted && x.Status != "Saçma soru"
+                    && x.Topic.Active && x.Topic.Subject.Active && x.Source.Trim() != "")
+                .Select(x => x.Source.Trim())
+                .Distinct()
+                .OrderBy(x => x)
+                .ToListAsync()
+        );
         api.MapGet("/tests", async (AppDb db) =>
             await db
                 .TestSessions.OrderByDescending(x => x.Id)
@@ -36,6 +45,13 @@ public static class TestApi
                 );
             if (i.SubjectId.HasValue)
                 q = q.Where(x => x.Topic.SubjectId == i.SubjectId);
+            var sources = (i.Sources ?? [])
+                .Where(x => !string.IsNullOrWhiteSpace(x))
+                .Select(x => x.Trim())
+                .Distinct()
+                .ToArray();
+            if (sources.Length > 0)
+                q = q.Where(x => sources.Contains(x.Source.Trim()));
             if (i.TopicIds.Length > 0)
             {
                 var ids = await Study.Descendants(db, i.TopicIds);

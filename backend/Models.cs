@@ -357,7 +357,8 @@ public record CreateTestInput(
     int[] TopicIds,
     int Count,
     string Filter,
-    string Mode
+    string Mode,
+    string[]? Sources = null
 );
 
 public record BulkInput(int[] Ids, string Action, string? Status, int? TopicId, string? Reason);
