@@ -9,6 +9,8 @@ public class User
     public string Username { get; set; } = "atakan";
     public string PasswordHash { get; set; } = "";
     public string SecurityStamp { get; set; } = Guid.NewGuid().ToString();
+    public string? PasswordResetTokenHash { get; set; }
+    public DateTimeOffset? PasswordResetExpiresAt { get; set; }
 }
 
 public class Subject
@@ -319,6 +321,8 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
 public record LoginInput(string Username, string Password);
 
 public record PasswordInput(string CurrentPassword, string NewPassword);
+
+public record PasswordResetInput(string Token, string NewPassword);
 
 public record VideoInput(
     decimal WatchedMinutes,

@@ -1,13 +1,20 @@
+using System.Data;
 using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using ExamCoach;
+using MailKit;
+using MailKit.Net.Smtp;
+using MailKit.Security;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using MimeKit;
 
 var builder = WebApplication.CreateBuilder(args);
 var storage = Path.GetFullPath(builder.Configuration["StoragePath"] ?? "storage");
@@ -75,6 +82,12 @@ builder.Services.AddRateLimiter(o =>
                 }
         )
     );
+    o.AddPolicy("password-reset", c =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            c.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new() { PermitLimit = 3, Window = TimeSpan.FromMinutes(15), QueueLimit = 0 }
+        )
+    );
 });
 builder.Services.ConfigureHttpJsonOptions(o =>
     o.SerializerOptions.ReferenceHandler = System
@@ -86,6 +99,7 @@ builder.Services.ConfigureHttpJsonOptions(o =>
 );
 builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 55 * 1024 * 1024);
 var app = builder.Build();
+var passwordResetSettings = builder.Configuration.GetSection("PasswordReset");
 app.Use(
     async (c, next) =>
     {
@@ -172,6 +186,110 @@ app.MapPost(
         }
     )
     .RequireRateLimiting("login");
+app.MapPost("/api/auth/password-reset/request", async (AppDb db, ILogger<Program> logger, HttpContext context) =>
+{
+    var host = passwordResetSettings["SmtpHost"];
+    var username = passwordResetSettings["SmtpUsername"];
+    var smtpPassword = passwordResetSettings["SmtpPassword"];
+    var recoveryEmail = passwordResetSettings["RecoveryEmail"];
+    var senderEmail = passwordResetSettings["SenderEmail"] ?? username;
+    var senderName = passwordResetSettings["SenderName"] ?? "KPSS 2028";
+    var publicBaseUrl = passwordResetSettings["PublicBaseUrl"];
+    var port = int.TryParse(passwordResetSettings["SmtpPort"], out var configuredPort)
+        ? configuredPort
+        : 587;
+    if (string.IsNullOrWhiteSpace(host)
+        || string.IsNullOrWhiteSpace(username)
+        || string.IsNullOrWhiteSpace(smtpPassword)
+        || string.IsNullOrWhiteSpace(recoveryEmail)
+        || string.IsNullOrWhiteSpace(senderEmail)
+        || !Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var publicUri)
+        || publicUri.Scheme != Uri.UriSchemeHttps
+        || port is < 1 or > 65535)
+        return Results.Json(
+            new { error = "Şifre kurtarma e-postası henüz yapılandırılmamış." },
+            statusCode: StatusCodes.Status503ServiceUnavailable
+        );
+
+    var user = await db.Users.SingleOrDefaultAsync();
+    if (user == null)
+        return Results.Ok(new { message = "Eğer hesap kurtarma ayarlıysa, bağlantı e-posta adresine gönderildi." });
+
+    var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+        .TrimEnd('=')
+        .Replace('+', '-')
+        .Replace('/', '_');
+    user.PasswordResetTokenHash = Convert.ToHexString(
+        SHA256.HashData(Encoding.UTF8.GetBytes(token))
+    );
+    user.PasswordResetExpiresAt = DateTimeOffset.UtcNow.AddMinutes(30);
+    await db.SaveChangesAsync();
+
+    var resetUrl = new Uri(publicUri, "/?reset=" + Uri.EscapeDataString(token)).ToString();
+    var message = new MimeMessage();
+    message.From.Add(new MailboxAddress(senderName, senderEmail));
+    message.To.Add(MailboxAddress.Parse(recoveryEmail));
+    message.Subject = "KPSS 2028 şifre sıfırlama";
+    message.Body = new BodyBuilder
+    {
+        TextBody = $"Şifreni yenilemek için bu bağlantıyı 30 dakika içinde aç: {resetUrl}\n\nBu isteği sen yapmadıysan e-postayı yok say.",
+        HtmlBody = $"<p>KPSS 2028 hesabının şifresini yenilemek için aşağıdaki bağlantıyı 30 dakika içinde aç:</p><p><a href=\"{resetUrl}\">Şifremi yenile</a></p><p>Bu isteği sen yapmadıysan bu e-postayı yok say.</p>",
+    }.ToMessageBody();
+    try
+    {
+        using var smtp = new SmtpClient();
+        var socketOptions = port == 465
+            ? SecureSocketOptions.SslOnConnect
+            : SecureSocketOptions.StartTls;
+        await smtp.ConnectAsync(host, port, socketOptions, context.RequestAborted);
+        await smtp.AuthenticateAsync(username, smtpPassword, context.RequestAborted);
+        await smtp.SendAsync(new SendRequest(message), context.RequestAborted);
+        await smtp.DisconnectAsync(true, context.RequestAborted);
+        return Results.Ok(new { message = "Eğer hesap kurtarma ayarlıysa, bağlantı e-posta adresine gönderildi." });
+    }
+    catch
+    {
+        user.PasswordResetTokenHash = null;
+        user.PasswordResetExpiresAt = null;
+        await db.SaveChangesAsync();
+        logger.LogError("Password reset email delivery failed.");
+        return Results.Json(
+            new { error = "Şifre sıfırlama e-postası gönderilemedi. Ayarlar kontrol edilip tekrar denenmeli." },
+            statusCode: StatusCodes.Status503ServiceUnavailable
+        );
+    }
+}).RequireRateLimiting("password-reset");
+app.MapPost("/api/auth/password-reset/confirm", async (
+    PasswordResetInput input,
+    AppDb db,
+    PasswordHasher<User> hasher,
+    HttpContext context
+) =>
+{
+    if (string.IsNullOrEmpty(input.NewPassword) || input.NewPassword.Length is < 12 or > 128)
+        return Results.BadRequest(new { error = "Yeni şifre 12–128 karakter olmalı." });
+    if (string.IsNullOrWhiteSpace(input.Token) || input.Token.Length > 128)
+        return Results.BadRequest(new { error = "Bağlantı geçersiz veya süresi dolmuş." });
+    await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+    var user = await db.Users.SingleOrDefaultAsync();
+    if (user?.PasswordResetTokenHash == null
+        || !user.PasswordResetExpiresAt.HasValue
+        || user.PasswordResetExpiresAt.Value <= DateTimeOffset.UtcNow)
+        return Results.BadRequest(new { error = "Bağlantı geçersiz veya süresi dolmuş." });
+    var suppliedHash = SHA256.HashData(Encoding.UTF8.GetBytes(input.Token));
+    var expectedHash = Convert.FromHexString(user.PasswordResetTokenHash);
+    if (!CryptographicOperations.FixedTimeEquals(suppliedHash, expectedHash))
+        return Results.BadRequest(new { error = "Bağlantı geçersiz veya süresi dolmuş." });
+
+    user.PasswordHash = hasher.HashPassword(user, input.NewPassword);
+    user.SecurityStamp = Guid.NewGuid().ToString();
+    user.PasswordResetTokenHash = null;
+    user.PasswordResetExpiresAt = null;
+    await db.SaveChangesAsync();
+    await transaction.CommitAsync();
+    await context.SignOutAsync();
+    return Results.Ok(new { message = "Şifre yenilendi. Yeni şifrenle giriş yapabilirsin." });
+}).RequireRateLimiting("password-reset");
 var api = app.MapGroup("/api").RequireAuthorization();
 api.MapGet("/auth/me", (HttpContext c) => new { username = c.User.Identity!.Name });
 api.MapPost("/auth/logout", async (HttpContext c) =>

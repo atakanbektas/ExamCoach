@@ -23,6 +23,14 @@ services:
       ASPNETCORE_ENVIRONMENT: ${APP_ENVIRONMENT:-Production}
       ConnectionStrings__Default: Host=db;Database=examcoach;Username=examcoach;Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
       InitialPassword: ${INITIAL_PASSWORD:?Set INITIAL_PASSWORD in .env}
+      PasswordReset__PublicBaseUrl: ${PUBLIC_BASE_URL:-https://kpss.atakanbektas.com}
+      PasswordReset__RecoveryEmail: ${PASSWORD_RESET_EMAIL:-}
+      PasswordReset__SmtpHost: ${SMTP_HOST:-}
+      PasswordReset__SmtpPort: ${SMTP_PORT:-587}
+      PasswordReset__SmtpUsername: ${SMTP_USERNAME:-}
+      PasswordReset__SmtpPassword: ${SMTP_PASSWORD:-}
+      PasswordReset__SenderEmail: ${SMTP_SENDER_EMAIL:-}
+      PasswordReset__SenderName: ${SMTP_SENDER_NAME:-KPSS 2028}
       TZ: Europe/Istanbul
       Logging__LogLevel__Microsoft.EntityFrameworkCore: Warning
     volumes:

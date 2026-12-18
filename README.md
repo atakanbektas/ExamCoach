@@ -17,6 +17,8 @@ Gereksinimler: Docker Engine ve Compose v2.
 
 Yerel HTTP geliştirmesi için `.env` içinde `APP_ENVIRONMENT=Development` ve `INITIAL_PASSWORD=1234` kullanılabilir; frontend 127.0.0.1:8080 portundadır. `1234` canlı ortamda kullanılamaz. Üretimde güvenli cookie kullanılır; HTTP üzerinden giriş çalışmaz. Daha önce geliştirmede oluşturulan kullanıcı da canlıya geçmeden önce Ayarlar'dan şifresini değiştirmelidir.
 
+Şifre kurtarma e-postası için `PASSWORD_RESET_EMAIL` ve SMTP alanlarını `.env` içinde ayarlayın. Gmail için `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587`, `SMTP_USERNAME` olarak Gmail adresi, `SMTP_PASSWORD` olarak Google App Password kullanılır. Google hesap şifresini SMTP ayarına koymayın; SMTP değerlerini Git'e eklemeyin. Sıfırlama bağlantısı tek kullanımlıktır ve 30 dakika içinde geçerliliğini yitirir.
+
 API ve PostgreSQL host portu açmaz. PostgreSQL `database`, dosyalar ve cookie anahtarları `files` volume'ünde kalır. `docker compose down` veriyi korur; **`down -v` verileri siler**. Migration'lar başlangıçta uygulanır. Kaynak Excel yeniden çalıştırmada ilerlemeyi ezmeden eksik kayıtları ekler.
 
 `docker compose logs --tail 100 api` başlangıç hatalarını gösterir. `GET /api/health` veritabanı bağlantısını doğrular. Girişsiz sağlık yanıtı kişisel veri içermez.
