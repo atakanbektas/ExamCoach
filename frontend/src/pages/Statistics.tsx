@@ -16,15 +16,25 @@ import { date, n } from "../api";
 import { Load, PageTitle, Stat, useLoad } from "../components/common";
 
 export function Statistics() {
-  const { data: s, error } = useLoad("/statistics");
-  const [period, setPeriod] = useState(7);
+  const [period, setPeriod] = useState("7");
+  const { data: s, error } = useLoad(`/statistics?period=${period}`);
   if (!s) return <Load error={error} />;
-  const days = s.days.slice(-period);
-  const sum = (key: string) =>
-    days.reduce((a: number, d: any) => a + d[key], 0);
+  const days = s.days;
+  const periodNames: Record<string, string> = {
+    "1": "Bugün",
+    "7": "Son 7 gün",
+    "30": "Son 30 gün",
+    "90": "Son 90 gün",
+    "180": "Son 180 gün",
+    "365": "Son 1 yıl",
+    all: "Tüm zamanlar",
+  };
   const topTopics = [...s.topics]
-    .filter((t: any) => t.performance.wrong > 0)
-    .sort((a: any, b: any) => b.performance.wrong - a.performance.wrong)
+    .filter((t: any) => t.periodPerformance.wrong > 0)
+    .sort(
+      (a: any, b: any) =>
+        b.periodPerformance.wrong - a.periodPerformance.wrong,
+    )
     .slice(0, 10);
   return (
     <>
@@ -36,25 +46,28 @@ export function Statistics() {
             select
             label="Dönem"
             value={period}
-            onChange={(e) => setPeriod(+e.target.value)}
-            sx={{ minWidth: 140 }}
+            onChange={(e) => setPeriod(e.target.value)}
+            sx={{ minWidth: 160 }}
           >
             <MenuItem value={1}>Bugün</MenuItem>
             <MenuItem value={7}>Son 7 gün</MenuItem>
             <MenuItem value={30}>Son 30 gün</MenuItem>
             <MenuItem value={90}>Son 90 gün</MenuItem>
+            <MenuItem value={180}>Son 180 gün</MenuItem>
+            <MenuItem value={365}>Son 1 yıl</MenuItem>
+            <MenuItem value="all">Tüm zamanlar</MenuItem>
           </TextField>
         }
       />
       <Box className="grid four">
-        <Stat label="Çözülen soru" value={sum("questions")} />
+        <Stat label="Çözülen soru" value={s.periodStats.questions} />
         <Stat
           label="Doğru / yanlış"
-          value={`${sum("correct")} / ${sum("wrong")}`}
+          value={`${s.periodStats.correct} / ${s.periodStats.wrong}`}
         />
         <Stat
           label="İzlenen eğitim"
-          value={`${n(sum("minutes") / 60, 1)} sa.`}
+          value={`${n(s.periodStats.minutes / 60, 1)} sa.`}
         />
         <Stat label="Tamamlanan test" value={s.totalTests} />
       </Box>
@@ -107,19 +120,19 @@ export function Statistics() {
                 <Stack direction="row" justifyContent="space-between">
                   <Typography fontWeight={600}>{x.name}</Typography>
                   <Typography>
-                    {x.performance.success === null
+                    {x.periodPerformance.success === null
                       ? "Henüz ölçülmedi"
-                      : `%${n(x.performance.success, 1)}`}
+                      : `%${n(x.periodPerformance.success, 1)}`}
                   </Typography>
                 </Stack>
                 <LinearProgress
                   variant="determinate"
-                  value={x.performance.success ?? 0}
+                  value={x.periodPerformance.success ?? 0}
                   color="success"
                   sx={{ my: 1, height: 6, borderRadius: 3 }}
                 />
                 <Typography variant="caption">
-                  {x.performance.total} çözüm · {x.performance.unique} benzersiz
+                  {x.periodPerformance.total} çözüm · {x.periodPerformance.unique} benzersiz
                   soru · {n(x.questionGoal)} hedef
                 </Typography>
                 <Typography
@@ -158,7 +171,7 @@ export function Statistics() {
       </Box>
       <Paper sx={{ p: 3, mt: 3 }}>
         <Typography variant="h6" mb={2}>
-          Konu başarı haritası
+          Konu başarı haritası · {periodNames[period]}
         </Typography>
         <Box className="heatmap">
           {s.topics
@@ -166,7 +179,7 @@ export function Statistics() {
             .map((t: any) => (
               <Tooltip
                 key={t.id}
-                title={`${t.performance.total} cevap; ${t.performance.correct} doğru; ${t.performance.wrong} yanlış`}
+                title={`${t.periodPerformance.total} cevap; ${t.periodPerformance.correct} doğru; ${t.periodPerformance.wrong} yanlış`}
               >
                 <Box
                   component={Link}
@@ -175,11 +188,11 @@ export function Statistics() {
                     p: 1.5,
                     borderRadius: 1.5,
                     bgcolor:
-                      t.performance.success === null
+                      t.periodPerformance.success === null
                         ? "action.hover"
-                        : t.performance.success >= 70
+                        : t.periodPerformance.success >= 70
                           ? "#25856a22"
-                          : t.performance.success >= 40
+                          : t.periodPerformance.success >= 40
                             ? "#d3982622"
                             : "#cf454522",
                     color: "text.primary",
@@ -190,9 +203,17 @@ export function Statistics() {
                 >
                   <Typography fontSize={12}>{t.name}</Typography>
                   <Typography fontWeight={700} fontSize={13} mt={0.7}>
-                    {t.performance.success === null
+                    {t.periodPerformance.success === null
                       ? "Henüz ölçülmedi"
-                      : `%${n(t.performance.success, 1)}`}
+                      : `%${n(t.periodPerformance.success, 1)}`}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    display="block"
+                    mt={0.4}
+                  >
+                    {t.periodPerformance.correct} doğru · {t.periodPerformance.wrong} yanlış
                   </Typography>
                 </Box>
               </Tooltip>
@@ -222,12 +243,12 @@ export function Statistics() {
         </Paper>
         <Paper sx={{ p: 3 }}>
           <Typography variant="h6">En çok yanlış yapılan 20 soru</Typography>
-          {s.hardestQuestions.length === 0 ? (
+          {s.periodHardestQuestions.length === 0 ? (
             <Typography color="text.secondary" mt={2}>
               Henüz yanlış cevap kaydı yok.
             </Typography>
           ) : (
-            s.hardestQuestions.map((q: any) => (
+            s.periodHardestQuestions.map((q: any) => (
               <Stack
                 key={q.id}
                 direction="row"

@@ -6,7 +6,7 @@ public static class StatisticsApi
 {
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/statistics", async (AppDb db) =>
+        api.MapGet("/statistics", async (AppDb db, string? period) =>
         {
             var subjects = await db.Subjects.ToListAsync();
             var topics = await db.Topics.Where(x => x.ParentTopicId == null).ToListAsync();
@@ -28,6 +28,26 @@ public static class StatisticsApi
                     .ThenInclude(x => x.Topic)
                 .ToListAsync();
             var today = Study.Day(DateTimeOffset.UtcNow);
+            var periodDays = int.TryParse(period, out var parsedDays)
+                ? Math.Clamp(parsedDays, 1, 3650)
+                : 7;
+            var allTime = string.Equals(period, "all", StringComparison.OrdinalIgnoreCase);
+            var periodStart = allTime ? (DateOnly?)null : today.AddDays(-(periodDays - 1));
+            var periodAttempts = attempts
+                .Where(x => !periodStart.HasValue || Study.Day(x.At) >= periodStart.Value)
+                .ToList();
+            var periodAllAttempts = allAttempts
+                .Where(x => !periodStart.HasValue || Study.Day(x.At) >= periodStart.Value)
+                .ToList();
+            var periodLogs = logs
+                .Where(x => !periodStart.HasValue || Study.Day(x.At) >= periodStart.Value)
+                .ToList();
+            var daysStart = periodStart ?? periodAllAttempts
+                .Select(x => Study.Day(x.At))
+                .Concat(periodLogs.Select(x => Study.Day(x.At)))
+                .DefaultIfEmpty(today)
+                .Min();
+            var daysCount = today.DayNumber - daysStart.DayNumber + 1;
             var s = await db.Settings.SingleAsync();
             decimal total = videos.Sum(x => x.DurationMinutes),
                 watched = videos.Sum(x => x.WatchedMinutes);
@@ -101,6 +121,9 @@ public static class StatisticsApi
                             performance = Perf(
                                 attempts.Where(x => tids.Contains(x.Question.TopicId))
                             ),
+                            periodPerformance = Perf(
+                                periodAttempts.Where(x => tids.Contains(x.Question.TopicId))
+                            ),
                         };
                     }),
                     topics = topics.Select(t => new
@@ -110,6 +133,9 @@ public static class StatisticsApi
                         t.SubjectId,
                         t.ParentTopicId,
                         performance = Perf(attempts.Where(x => x.Question.TopicId == t.Id)),
+                        periodPerformance = Perf(
+                            periodAttempts.Where(x => x.Question.TopicId == t.Id)
+                        ),
                         questions = Counts(questions.Where(x => x.TopicId == t.Id)),
                         totalMinutes = videos
                             .Where(x => x.TopicId == t.Id)
@@ -131,18 +157,36 @@ public static class StatisticsApi
                                 g.Sum(x => x.DurationMinutes)
                             ),
                         }),
+                    periodStats = new
+                    {
+                        questions = periodAllAttempts.Count,
+                        correct = periodAttempts.Count(x => x.Correct),
+                        wrong = periodAttempts.Count(x => !x.Correct),
+                        minutes = periodLogs.Sum(x => x.Minutes),
+                    },
                     days = Enumerable
-                        .Range(0, 90)
-                        .Select(i => today.AddDays(-89 + i))
+                        .Range(0, Math.Max(1, daysCount))
+                        .Select(i => daysStart.AddDays(i))
                         .Select(day => new
                         {
                             date = day,
-                            questions = allAttempts.Count(x => Study.Day(x.At) == day),
-                            correct = attempts.Count(x => Study.Day(x.At) == day && x.Correct),
-                            wrong = attempts.Count(x => Study.Day(x.At) == day && !x.Correct),
-                            minutes = logs.Where(x => Study.Day(x.At) == day).Sum(x => x.Minutes),
+                            questions = periodAllAttempts.Count(x => Study.Day(x.At) == day),
+                            correct = periodAttempts.Count(x => Study.Day(x.At) == day && x.Correct),
+                            wrong = periodAttempts.Count(x => Study.Day(x.At) == day && !x.Correct),
+                            minutes = periodLogs.Where(x => Study.Day(x.At) == day).Sum(x => x.Minutes),
                         }),
                     hardestQuestions = attempts
+                        .Where(x => !x.Correct)
+                        .GroupBy(x => new { x.QuestionId, x.Question.Text })
+                        .OrderByDescending(g => g.Count())
+                        .Take(20)
+                        .Select(g => new
+                        {
+                            id = g.Key.QuestionId,
+                            text = g.Key.Text,
+                            wrong = g.Count(),
+                        }),
+                    periodHardestQuestions = periodAttempts
                         .Where(x => !x.Correct)
                         .GroupBy(x => new { x.QuestionId, x.Question.Text })
                         .OrderByDescending(g => g.Count())
