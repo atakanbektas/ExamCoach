@@ -65,6 +65,7 @@ export function Tests() {
               "Yeni",
               "Bildim",
               "Bilemedim",
+              "Favoriler",
               "Yeni ve bilemediğim",
               "Karışık",
             ].map((s) => (

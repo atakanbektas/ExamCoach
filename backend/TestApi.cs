@@ -62,6 +62,7 @@ public static class TestApi
                 "Yeni" => q.Where(x => x.Status == "Yeni"),
                 "Bildim" => q.Where(x => x.Status == "Bildim"),
                 "Bilemedim" => q.Where(x => x.Status == "Bilemedim"),
+                "Favoriler" => q.Where(x => x.Favorite),
                 "Yeni ve bilemediğim" => q.Where(x =>
                     x.Status == "Yeni" || x.Status == "Bilemedim"
                 ),
