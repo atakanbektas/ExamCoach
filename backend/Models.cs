@@ -378,4 +378,5 @@ public record MaterialTitleInput(string Title);
 public record MaterialCreateInput(int SubjectId, Guid StoredFileId, string Title, int? TopicId, int? FolderId);
 public record MaterialFolderInput(int SubjectId, int? TopicId, int? ParentFolderId, string Name);
 public record MaterialFolderNameInput(string Name);
-public record MaterialMoveInput(int? FolderId);
+public record MaterialFolderMoveInput(int? ParentFolderId, int? TopicId = null);
+public record MaterialMoveInput(int? FolderId, int? TopicId = null);

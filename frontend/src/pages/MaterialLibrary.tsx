@@ -31,7 +31,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type DragEvent } from "react";
 import { useLocation } from "react-router-dom";
 import { api, n } from "../api";
 import { ActionDialog } from "../components/ActionDialog";
@@ -62,6 +62,10 @@ type Material = {
   size: number;
 };
 
+type DraggedItem =
+  | { kind: "folder"; id: number; subjectId: number }
+  | { kind: "material"; id: number; subjectId: number };
+
 export function MaterialLibrary() {
   const { catalog, notify } = useApp();
   const location = useLocation();
@@ -82,6 +86,8 @@ export function MaterialLibrary() {
   const [moveMaterial, setMoveMaterial] = useState<Material | null>(null);
   const [previewMaterial, setPreviewMaterial] = useState<Material | null>(null);
   const [moveTo, setMoveTo] = useState<number | "">("");
+  const [draggedItem, setDraggedItem] = useState<DraggedItem | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [renameMaterial, setRenameMaterial] = useState<Material | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<
     { kind: "folder" | "material"; id: number; title: string } | null
@@ -275,6 +281,48 @@ export function MaterialLibrary() {
     }
   };
 
+  const moveDraggedItem = async (
+    event: DragEvent,
+    target: { folderId: number | null; topicId: number | null; key: string },
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setDropTarget(null);
+    const item = draggedItem;
+    setDraggedItem(null);
+    if (!item || item.subjectId !== subjectId) return;
+    try {
+      setBusy(true);
+      if (item.kind === "material") {
+        await api(`/materials/${item.id}/folder`, {
+          folderId: target.folderId,
+          topicId: target.topicId,
+        }, "PUT");
+      } else {
+        await api(`/materials/folders/${item.id}/location`, {
+          parentFolderId: target.folderId,
+          topicId: target.folderId === null ? target.topicId : null,
+        }, "PUT");
+      }
+      await Promise.all([reloadFolders(), reloadMaterials()]);
+      notify(item.kind === "folder" ? "Klasör ve içindekiler taşındı." : "PDF taşındı.");
+    } catch (error) {
+      notify((error as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const dropHandlers = (key: string) => ({
+    onDragOver: (event: DragEvent) => {
+      if (!draggedItem || draggedItem.subjectId !== subjectId) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      setDropTarget(key);
+    },
+    onDragLeave: () => setDropTarget((current) => current === key ? null : current),
+  });
+
   const deleteTargetItem = async () => {
     if (!deleteTarget) return;
     try {
@@ -300,10 +348,24 @@ export function MaterialLibrary() {
       <Box key={folder.id}>
         <Button
           fullWidth
+          draggable
           startIcon={<FolderOutlined />}
           endIcon={<ChevronRight sx={{ transform: expanded ? "rotate(90deg)" : "none" }} />}
           variant={folderId === folder.id ? "contained" : "text"}
-          sx={{ justifyContent: "flex-start", pl: 1.5 + level * 2, minWidth: 0 }}
+          sx={{
+            justifyContent: "flex-start",
+            pl: 1.5 + level * 2,
+            minWidth: 0,
+            outline: dropTarget === `folder-${folder.id}` ? "2px dashed" : "none",
+            outlineColor: "primary.main",
+          }}
+          {...dropHandlers(`folder-${folder.id}`)}
+          onDragStart={(event) => {
+            event.dataTransfer.effectAllowed = "move";
+            setDraggedItem({ kind: "folder", id: folder.id, subjectId: folder.subjectId });
+          }}
+          onDragEnd={() => { setDraggedItem(null); setDropTarget(null); }}
+          onDrop={(event) => void moveDraggedItem(event, { folderId: folder.id, topicId: null, key: `folder-${folder.id}` })}
           onClick={() => {
             setFolderId(folder.id);
             setSubjectId(folder.subjectId);
@@ -377,9 +439,16 @@ export function MaterialLibrary() {
             <>
               <Button
                 fullWidth
+                {...dropHandlers("subject-root")}
                 variant={!topicId && !folderId ? "outlined" : "text"}
                 startIcon={<FolderOutlined />}
-                sx={{ justifyContent: "flex-start", mb: 1 }}
+                sx={{
+                  justifyContent: "flex-start",
+                  mb: 1,
+                  outline: dropTarget === "subject-root" ? "2px dashed" : "none",
+                  outlineColor: "primary.main",
+                }}
+                onDrop={(event) => void moveDraggedItem(event, { folderId: null, topicId: null, key: "subject-root" })}
                 onClick={() => { setTopicId(null); setFolderId(null); }}
               >
                 Ders geneli
@@ -392,9 +461,16 @@ export function MaterialLibrary() {
                 <Box key={topic.id}>
                   <Button
                     fullWidth
+                    {...dropHandlers(`topic-${topic.id}`)}
                     startIcon={<FolderOutlined />}
                     variant={topicId === topic.id && !folderId ? "outlined" : "text"}
-                    sx={{ justifyContent: "flex-start", textAlign: "left" }}
+                    sx={{
+                      justifyContent: "flex-start",
+                      textAlign: "left",
+                      outline: dropTarget === `topic-${topic.id}` ? "2px dashed" : "none",
+                      outlineColor: "primary.main",
+                    }}
+                    onDrop={(event) => void moveDraggedItem(event, { folderId: null, topicId: topic.id, key: `topic-${topic.id}` })}
                     onClick={() => { setTopicId(topic.id); setFolderId(null); }}
                   >
                     <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -452,9 +528,30 @@ export function MaterialLibrary() {
           {!visibleFolders.length && !visibleMaterials.length ? (
             <Empty text="Bu konumda henüz klasör veya PDF yok. Klasör oluşturabilir ya da PDF yükleyebilirsin." />
           ) : (
+            <>
+            <Alert severity="info" sx={{ mb: 1.5 }}>
+              PDF’yi veya klasörü tutup soldaki hedef klasöre, konuya ya da “Ders geneli”ne bırak.
+            </Alert>
             <Box className="topic-grid">
               {visibleFolders.map((folder) => (
-                <Paper key={`folder-${folder.id}`} sx={{ p: 2, minWidth: 0 }}>
+                <Paper
+                  key={`folder-${folder.id}`}
+                  draggable
+                  {...dropHandlers(`card-folder-${folder.id}`)}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    setDraggedItem({ kind: "folder", id: folder.id, subjectId: folder.subjectId });
+                  }}
+                  onDragEnd={() => { setDraggedItem(null); setDropTarget(null); }}
+                  onDrop={(event) => void moveDraggedItem(event, { folderId: folder.id, topicId: null, key: `card-folder-${folder.id}` })}
+                  sx={{
+                    p: 2,
+                    minWidth: 0,
+                    cursor: "grab",
+                    outline: dropTarget === `card-folder-${folder.id}` ? "2px dashed" : "none",
+                    outlineColor: "primary.main",
+                  }}
+                >
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                     <FolderOutlined color="primary" fontSize="large" />
                     <Stack direction="row">
@@ -480,7 +577,16 @@ export function MaterialLibrary() {
                 </Paper>
               ))}
               {visibleMaterials.map((material) => (
-                <Paper key={`material-${material.id}`} sx={{ p: 2, minWidth: 0 }}>
+                <Paper
+                  key={`material-${material.id}`}
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "move";
+                    setDraggedItem({ kind: "material", id: material.id, subjectId: material.subjectId });
+                  }}
+                  onDragEnd={() => { setDraggedItem(null); setDropTarget(null); }}
+                  sx={{ p: 2, minWidth: 0, cursor: "grab" }}
+                >
                   <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
                     <PictureAsPdfOutlined color="error" fontSize="large" />
                     <Stack direction="row">
@@ -511,6 +617,7 @@ export function MaterialLibrary() {
                 </Paper>
               ))}
             </Box>
+            </>
           )}
         </Box>
       </Box>

@@ -877,6 +877,7 @@ api.MapPost("/materials/folders", async (MaterialFolderInput input, AppDb db) =>
     if (topicId.HasValue && !await db.Topics.AnyAsync(x => x.Id == topicId && x.SubjectId == input.SubjectId && x.ParentTopicId == null))
         return Results.BadRequest(new { error = "Konu seçilen derse ait değil." });
     if (await db.MaterialFolders.AnyAsync(x => x.SubjectId == input.SubjectId
+        && x.TopicId == topicId
         && x.ParentFolderId == input.ParentFolderId && x.Name.ToLower() == name.ToLower()))
         return Results.BadRequest(new { error = "Bu konumda aynı isimli bir klasör var." });
 
@@ -899,9 +900,57 @@ api.MapPut("/materials/folders/{id:int}", async (int id, MaterialFolderNameInput
     if (name.Length is < 1 or > 120)
         return Results.BadRequest(new { error = "Klasör adı 1–120 karakter olmalı." });
     if (await db.MaterialFolders.AnyAsync(x => x.Id != id && x.SubjectId == folder.SubjectId
+        && x.TopicId == folder.TopicId
         && x.ParentFolderId == folder.ParentFolderId && x.Name.ToLower() == name.ToLower()))
         return Results.BadRequest(new { error = "Bu konumda aynı isimli bir klasör var." });
     folder.Name = name;
+    await db.SaveChangesAsync();
+    return Results.Ok();
+});
+api.MapPut("/materials/folders/{id:int}/location", async (int id, MaterialFolderMoveInput input, AppDb db) =>
+{
+    var folder = await db.MaterialFolders.FindAsync(id);
+    if (folder == null) return Results.NotFound();
+
+    var allFolders = await db.MaterialFolders.Where(x => x.SubjectId == folder.SubjectId).ToListAsync();
+    var parent = input.ParentFolderId.HasValue
+        ? allFolders.SingleOrDefault(x => x.Id == input.ParentFolderId.Value)
+        : null;
+    if (input.ParentFolderId.HasValue && parent == null)
+        return Results.BadRequest(new { error = "Hedef klasör aynı derste bulunamadı." });
+    if (parent != null && input.TopicId.HasValue && input.TopicId != parent.TopicId)
+        return Results.BadRequest(new { error = "Alt klasör, üst klasörün konusu içinde kalmalı." });
+    if (parent == null && input.TopicId.HasValue
+        && !await db.Topics.AnyAsync(x => x.Id == input.TopicId && x.SubjectId == folder.SubjectId && x.ParentTopicId == null))
+        return Results.BadRequest(new { error = "Hedef konu bu derse ait değil." });
+
+    var subtree = new HashSet<int> { folder.Id };
+    var added = true;
+    while (added)
+    {
+        var previousCount = subtree.Count;
+        foreach (var child in allFolders.Where(x => x.ParentFolderId.HasValue && subtree.Contains(x.ParentFolderId.Value)))
+            subtree.Add(child.Id);
+        added = subtree.Count != previousCount;
+    }
+    if (parent != null && subtree.Contains(parent.Id))
+        return Results.BadRequest(new { error = "Klasör kendi içine veya alt klasörüne taşınamaz." });
+
+    var topicId = parent?.TopicId ?? input.TopicId;
+    if (await db.MaterialFolders.AnyAsync(x => x.Id != folder.Id
+        && x.SubjectId == folder.SubjectId
+        && x.TopicId == topicId
+        && x.ParentFolderId == input.ParentFolderId
+        && x.Name.ToLower() == folder.Name.ToLower()))
+        return Results.BadRequest(new { error = "Hedef konumda aynı isimli bir klasör var." });
+
+    folder.ParentFolderId = input.ParentFolderId;
+    foreach (var item in allFolders.Where(x => subtree.Contains(x.Id)))
+        item.TopicId = topicId;
+    var materials = await db.StudyMaterials.Where(x => x.FolderId.HasValue && subtree.Contains(x.FolderId.Value)).ToListAsync();
+    foreach (var material in materials)
+        material.TopicId = topicId;
+
     await db.SaveChangesAsync();
     return Results.Ok();
 });
@@ -960,7 +1009,11 @@ api.MapPut("/materials/{id:int}/folder", async (int id, MaterialMoveInput input,
     }
     else
     {
+        if (input.TopicId.HasValue
+            && !await db.Topics.AnyAsync(x => x.Id == input.TopicId && x.SubjectId == item.SubjectId))
+            return Results.BadRequest(new { error = "Hedef konu bu derse ait değil." });
         item.FolderId = null;
+        item.TopicId = input.TopicId;
     }
     await db.SaveChangesAsync();
     return Results.Ok();
