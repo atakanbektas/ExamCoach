@@ -178,9 +178,41 @@ export function TestPlayer() {
           <Stat
             label="Net"
             value={n(test.result.net, 2)}
-            sub={`${test.result.excluded} soru hariç tutuldu`}
+            sub={`%${n(test.result.success, 1)} başarı · ${test.result.excluded} soru hariç`}
           />
         </Box>
+      )}
+      {test.result?.topics?.length > 0 && (
+        <Paper sx={{ p: 3, mb: 3 }}>
+          <Typography variant="h6" mb={2}>
+            Konu bazında test sonuçları
+          </Typography>
+          <Stack spacing={2.5}>
+            {test.result.topics.map((topic: any) => (
+              <Box key={topic.topicId}>
+                <Stack
+                  direction={{ xs: "column", sm: "row" }}
+                  justifyContent="space-between"
+                  gap={0.5}
+                >
+                  <Typography fontWeight={650}>{topic.topic}</Typography>
+                  <Typography fontWeight={700}>
+                    %{n(topic.success, 1)} · {topic.correct}/{topic.total} doğru
+                  </Typography>
+                </Stack>
+                <LinearProgress
+                  variant="determinate"
+                  value={topic.success}
+                  color={topic.success >= 70 ? "success" : topic.success >= 40 ? "warning" : "error"}
+                  sx={{ my: 0.8, height: 7, borderRadius: 4 }}
+                />
+                <Typography variant="caption" color="text.secondary">
+                  {topic.correct} doğru · {topic.wrong} yanlış · {topic.blank} boş
+                </Typography>
+              </Box>
+            ))}
+          </Stack>
+        </Paper>
       )}
       <Box className="test-layout">
         <Paper key={q.id} className="question-slide" sx={{ p: { xs: 2, sm: 4 } }}>

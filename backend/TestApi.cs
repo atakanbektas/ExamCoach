@@ -218,7 +218,10 @@ public static class TestApi
                     .ThenInclude(x => x.Images)
             .Include(x => x.Questions)
                 .ThenInclude(x => x.Question)
-                    .ThenInclude(x => x.Review);
+                    .ThenInclude(x => x.Review)
+            .Include(x => x.Questions)
+                .ThenInclude(x => x.Question)
+                    .ThenInclude(x => x.Topic);
 
     static bool Excluded(TestSession s, TestSessionQuestion x) =>
         s.CompletedAt.HasValue
@@ -287,7 +290,26 @@ public static class TestApi
                     wrong,
                     blank = active.Count - correct - wrong,
                     net = correct - wrong / 4m,
+                    success = active.Count > 0 ? (decimal?)correct * 100 / active.Count : null,
                     excluded = s.Questions.Count - active.Count,
+                    topics = active
+                        .GroupBy(x => new { x.Question.TopicId, x.Question.Topic.Name })
+                        .OrderBy(g => g.Key.Name)
+                        .Select(g => new
+                        {
+                            topicId = g.Key.TopicId,
+                            topic = g.Key.Name,
+                            total = g.Count(),
+                            correct = g.Count(x => x.SelectedOptionId == x.CorrectOptionId),
+                            wrong = g.Count(x =>
+                                x.SelectedOptionId.HasValue
+                                && x.SelectedOptionId != x.CorrectOptionId
+                            ),
+                            blank = g.Count(x => !x.SelectedOptionId.HasValue),
+                            success = (decimal?)g.Count(x =>
+                                x.SelectedOptionId == x.CorrectOptionId
+                            ) * 100 / g.Count(),
+                        }),
                 }
                 : null,
         };
