@@ -3,6 +3,10 @@ import {
   Alert,
   Box,
   Button,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   MenuItem,
   Paper,
   Stack,
@@ -16,7 +20,7 @@ import { Empty, Load, PageTitle, useApp, useLoad } from "../components/common";
 
 export function Tests() {
   const { catalog, notify } = useApp();
-  const { data: tests, error } = useLoad<any[]>("/tests");
+  const { data: tests, error, reload: reloadTests } = useLoad<any[]>("/tests");
   const { data: sources } = useLoad<string[]>("/questions/sources");
   const navigate = useNavigate();
   const initial = new URLSearchParams(useLocation().search).get("topic");
@@ -24,10 +28,11 @@ export function Tests() {
     [topics, setTopics] = useState<number[]>(initial ? [+initial] : []),
     [count, setCount] = useState(20),
     [mode, setMode] = useState("Öğrenme"),
-    [filter, setFilter] = useState("Tümü"),
+    [filter, setFilter] = useState("Hepsi"),
     [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [availableQuestionCount, setAvailableQuestionCount] = useState<number | null>(null);
   const [countLoading, setCountLoading] = useState(true);
+  const [createdTests, setCreatedTests] = useState<{ id: number; count: number }[] | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -179,7 +184,7 @@ export function Tests() {
             label="Özel sayı"
             type="number"
             value={count}
-            inputProps={{ min: 1, max: 500 }}
+            inputProps={{ min: 1, max: 2000 }}
             onChange={(e) => setCount(+e.target.value)}
             sx={{ width: 120 }}
           />
@@ -190,7 +195,8 @@ export function Tests() {
           display="block"
           my={2}
         >
-          Seçimde daha az soru varsa mevcut sorular kullanılır. Saçma sorular ve
+          Seçimde daha az soru varsa mevcut sorular kullanılır. 500’ü aşan
+          sayılar, en fazla 500 soruluk ayrı testlere bölünür. Saçma sorular ve
           pasif ders/konular dahil edilmez.
         </Typography>
         <Button
@@ -200,7 +206,7 @@ export function Tests() {
           disabled={countLoading || availableQuestionCount === 0}
           onClick={async () => {
             try {
-              const t = await api("/tests", {
+              const result = await api<{ tests: { id: number; count: number }[] }>("/tests", {
                 subjectId: subject ? +subject : null,
                 topicIds: topics,
                 count,
@@ -208,7 +214,9 @@ export function Tests() {
                 mode,
                 sources: selectedSources,
               });
-              navigate("/testler/" + t.id);
+              void reloadTests();
+              if (result.tests.length === 1) navigate("/testler/" + result.tests[0].id);
+              else setCreatedTests(result.tests);
             } catch (e) {
               notify((e as Error).message, "error");
             }
@@ -217,6 +225,28 @@ export function Tests() {
           Teste başla
         </Button>
       </Paper>
+      <Dialog open={!!createdTests && createdTests.length > 1} onClose={() => setCreatedTests(null)} fullWidth maxWidth="sm">
+        <DialogTitle>Testler oluşturuldu</DialogTitle>
+        <DialogContent>
+          <Typography color="text.secondary" mb={2}>
+            Büyük test isteğin, en fazla 500 soruluk parçalara ayrıldı. Hangi teste başlamak istersin?
+          </Typography>
+          <Stack spacing={1}>
+            {createdTests?.map((test, index) => (
+              <Button
+                key={test.id}
+                variant="outlined"
+                onClick={() => navigate("/testler/" + test.id)}
+              >
+                Test {index + 1} · {test.count} soru
+              </Button>
+            ))}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCreatedTests(null)}>Sonra</Button>
+        </DialogActions>
+      </Dialog>
       <Typography variant="h6" mb={2}>
         Test geçmişi
       </Typography>

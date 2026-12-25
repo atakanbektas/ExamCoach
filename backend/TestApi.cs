@@ -45,7 +45,7 @@ public static class TestApi
         );
         api.MapPost("/tests", async (CreateTestInput i, AppDb db) =>
         {
-            if (i.Count < 1 || i.Count > 500 || i.Mode is not ("Öğrenme" or "Sınav"))
+            if (i.Count < 1 || i.Count > 2000 || i.Mode is not ("Öğrenme" or "Sınav"))
                 return Results.BadRequest();
             var q = await FilterQuestions(db, i.SubjectId, i.TopicIds, i.Filter, i.Sources);
             var selected = (await q.ToListAsync())
@@ -54,32 +54,37 @@ public static class TestApi
                 .ToList();
             if (selected.Count == 0)
                 return Results.BadRequest(new { error = "Bu seçimde aktif soru yok." });
-            var test = new TestSession
-            {
-                Mode = i.Mode,
-                Questions = selected
-                    .Select(
-                        (x, p) =>
-                            new TestSessionQuestion
-                            {
-                                QuestionId = x.Id,
-                                Position = p,
-                                OptionOrder = Study.Order(x),
-                                CorrectOptionId = x.Options.Single(o => o.IsCorrect).Id,
-                                Snapshot = JsonSerializer.Serialize(
-                                    Study.PublicQuestion(x, reveal: true),
-                                    new JsonSerializerOptions
-                                    {
-                                        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-                                    }
-                                ),
-                            }
-                    )
-                    .ToList(),
-            };
-            db.TestSessions.Add(test);
+            var tests = selected.Chunk(500)
+                .Select(chunk => new TestSession
+                {
+                    Mode = i.Mode,
+                    Questions = chunk
+                        .Select(
+                            (x, p) =>
+                                new TestSessionQuestion
+                                {
+                                    QuestionId = x.Id,
+                                    Position = p,
+                                    OptionOrder = Study.Order(x),
+                                    CorrectOptionId = x.Options.Single(o => o.IsCorrect).Id,
+                                    Snapshot = JsonSerializer.Serialize(
+                                        Study.PublicQuestion(x, reveal: true),
+                                        new JsonSerializerOptions
+                                        {
+                                            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                                        }
+                                    ),
+                                }
+                        )
+                        .ToList(),
+                })
+                .ToList();
+            db.TestSessions.AddRange(tests);
             await db.SaveChangesAsync();
-            return Results.Ok(new { test.Id });
+            return Results.Ok(new
+            {
+                tests = tests.Select(test => new { id = test.Id, count = test.Questions.Count }),
+            });
         });
         api.MapGet("/tests/{id:int}", async (int id, AppDb db) =>
         {
