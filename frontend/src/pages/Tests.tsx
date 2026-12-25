@@ -82,12 +82,13 @@ export function Tests() {
           </TextField>
           <TextField
             select
-            label="Sorular"
+            label="Soru filtresi"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
+            helperText="Hepsi tüm soruları, Favoriler yıldızladığın soruları kullanır."
           >
             {[
-              "Tümü",
+              "Hepsi",
               "Yeni",
               "Bildim",
               "Bilemedim",
