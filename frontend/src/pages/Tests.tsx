@@ -1,5 +1,6 @@
 import { ArrowForward } from "@mui/icons-material";
 import {
+  Alert,
   Box,
   Button,
   MenuItem,
@@ -8,7 +9,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { api, date } from "../api";
 import { Empty, Load, PageTitle, useApp, useLoad } from "../components/common";
@@ -25,6 +26,31 @@ export function Tests() {
     [mode, setMode] = useState("Öğrenme"),
     [filter, setFilter] = useState("Tümü"),
     [selectedSources, setSelectedSources] = useState<string[]>([]);
+  const [availableQuestionCount, setAvailableQuestionCount] = useState<number | null>(null);
+  const [countLoading, setCountLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    setCountLoading(true);
+    void api<{ count: number }>("/tests/count", {
+      subjectId: subject ? +subject : null,
+      topicIds: topics,
+      filter,
+      sources: selectedSources,
+    })
+      .then((result) => {
+        if (active) setAvailableQuestionCount(result.count);
+      })
+      .catch(() => {
+        if (active) setAvailableQuestionCount(null);
+      })
+      .finally(() => {
+        if (active) setCountLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [filter, selectedSources, subject, topics]);
   return (
     <>
       <PageTitle
@@ -103,6 +129,16 @@ export function Tests() {
           ))}
         </TextField>
         </Box>
+        <Alert
+          severity={availableQuestionCount === 0 ? "warning" : "info"}
+          sx={{ mt: 2 }}
+        >
+          {countLoading
+            ? "Uygun soru sayısı hesaplanıyor…"
+            : availableQuestionCount === null
+              ? "Uygun soru sayısı alınamadı. Testi yine de başlatabilirsin."
+              : `Bu filtreye uygun ${availableQuestionCount} soru var. İstediğin test sayısını buna göre seçebilirsin.`}
+        </Alert>
         <TextField
           select
           fullWidth
@@ -160,6 +196,7 @@ export function Tests() {
           variant="contained"
           size="large"
           endIcon={<ArrowForward />}
+          disabled={countLoading || availableQuestionCount === 0}
           onClick={async () => {
             try {
               const t = await api("/tests", {

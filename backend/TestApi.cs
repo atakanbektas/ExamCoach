@@ -31,43 +31,23 @@ public static class TestApi
                 })
                 .ToListAsync()
         );
+        api.MapPost("/tests/count", async (TestQuestionCountInput i, AppDb db) =>
+            Results.Ok(new
+            {
+                count = await (await FilterQuestions(
+                    db,
+                    i.SubjectId,
+                    i.TopicIds,
+                    i.Filter,
+                    i.Sources
+                )).CountAsync(),
+            })
+        );
         api.MapPost("/tests", async (CreateTestInput i, AppDb db) =>
         {
             if (i.Count < 1 || i.Count > 500 || i.Mode is not ("Öğrenme" or "Sınav"))
                 return Results.BadRequest();
-            var q = Study
-                .Full(db)
-                .Where(x =>
-                    !x.Deleted
-                    && x.Status != "Saçma soru"
-                    && x.Topic.Active
-                    && x.Topic.Subject.Active
-                );
-            if (i.SubjectId.HasValue)
-                q = q.Where(x => x.Topic.SubjectId == i.SubjectId);
-            var sources = (i.Sources ?? [])
-                .Where(x => !string.IsNullOrWhiteSpace(x))
-                .Select(x => x.Trim())
-                .Distinct()
-                .ToArray();
-            if (sources.Length > 0)
-                q = q.Where(x => sources.Contains(x.Source.Trim()));
-            if (i.TopicIds.Length > 0)
-            {
-                var ids = await Study.Descendants(db, i.TopicIds);
-                q = q.Where(x => ids.Contains(x.TopicId));
-            }
-            q = i.Filter switch
-            {
-                "Yeni" => q.Where(x => x.Status == "Yeni"),
-                "Bildim" => q.Where(x => x.Status == "Bildim"),
-                "Bilemedim" => q.Where(x => x.Status == "Bilemedim"),
-                "Favoriler" => q.Where(x => x.Favorite),
-                "Yeni ve bilemediğim" => q.Where(x =>
-                    x.Status == "Yeni" || x.Status == "Bilemedim"
-                ),
-                _ => q,
-            };
+            var q = await FilterQuestions(db, i.SubjectId, i.TopicIds, i.Filter, i.Sources);
             var selected = (await q.ToListAsync())
                 .OrderBy(_ => Guid.NewGuid())
                 .Take(i.Count)
@@ -178,6 +158,49 @@ public static class TestApi
             await tx.CommitAsync();
             return Results.Ok(View(s));
         });
+    }
+
+    static async Task<IQueryable<Question>> FilterQuestions(
+        AppDb db,
+        int? subjectId,
+        int[] topicIds,
+        string filter,
+        string[]? selectedSources
+    )
+    {
+        var query = Study
+            .Full(db)
+            .Where(x =>
+                !x.Deleted
+                && x.Status != "Saçma soru"
+                && x.Topic.Active
+                && x.Topic.Subject.Active
+            );
+        if (subjectId.HasValue)
+            query = query.Where(x => x.Topic.SubjectId == subjectId);
+        var sources = (selectedSources ?? [])
+            .Where(x => !string.IsNullOrWhiteSpace(x))
+            .Select(x => x.Trim())
+            .Distinct()
+            .ToArray();
+        if (sources.Length > 0)
+            query = query.Where(x => sources.Contains(x.Source.Trim()));
+        if (topicIds.Length > 0)
+        {
+            var ids = await Study.Descendants(db, topicIds);
+            query = query.Where(x => ids.Contains(x.TopicId));
+        }
+        return filter switch
+        {
+            "Yeni" => query.Where(x => x.Status == "Yeni"),
+            "Bildim" => query.Where(x => x.Status == "Bildim"),
+            "Bilemedim" => query.Where(x => x.Status == "Bilemedim"),
+            "Favoriler" => query.Where(x => x.Favorite),
+            "Yeni ve bilemediğim" => query.Where(x =>
+                x.Status == "Yeni" || x.Status == "Bilemedim"
+            ),
+            _ => query,
+        };
     }
 
     static IQueryable<TestSession> Full(AppDb db) =>

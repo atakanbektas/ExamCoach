@@ -361,6 +361,13 @@ public record CreateTestInput(
     string[]? Sources = null
 );
 
+public record TestQuestionCountInput(
+    int? SubjectId,
+    int[] TopicIds,
+    string Filter,
+    string[]? Sources = null
+);
+
 public record BulkInput(int[] Ids, string Action, string? Status, int? TopicId, string? Reason);
 
 public record TopicInput(
