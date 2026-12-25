@@ -43,6 +43,9 @@ services:
     build:
       context: .
       dockerfile: frontend/Dockerfile
+      args:
+        APP_VERSION: ${APP_VERSION:-local}
+        APP_BUILD_TIME: ${APP_BUILD_TIME:-unknown}
     ports:
       - '127.0.0.1:${HTTP_PORT:-8080}:80'
     depends_on:

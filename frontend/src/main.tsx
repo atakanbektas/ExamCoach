@@ -21,6 +21,7 @@ import {
   Alert,
   Box,
   Button,
+  Chip,
   createTheme,
   CssBaseline,
   Drawer,
@@ -75,6 +76,9 @@ const nav = [
   ["/istatistikler", "İstatistikler", BarChartOutlined],
   ["/ayarlar", "Ayarlar", SettingsOutlined],
 ] as const;
+
+const appVersion = import.meta.env.VITE_APP_VERSION || "local";
+const appBuildTime = import.meta.env.VITE_APP_BUILD_TIME || "unknown";
 
 function LegacySubjectMaterialsRedirect() {
   const { id } = useParams();
@@ -397,6 +401,13 @@ function App() {
                   </Typography>
                 </Stack>
                 <Stack direction="row" alignItems="center" gap={1}>
+                  <Chip
+                    size="small"
+                    variant="outlined"
+                    label={appVersion === "local" ? "Yerel sürüm" : `Canlı · ${appVersion}`}
+                    title={`Derleme zamanı (UTC): ${appBuildTime}`}
+                    sx={{ fontWeight: 650, maxWidth: { xs: 135, sm: "none" } }}
+                  />
                   <Typography
                     variant="caption"
                     sx={{ display: { xs: "none", sm: "block" } }}
